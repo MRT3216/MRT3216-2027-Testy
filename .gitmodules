@@ -1,0 +1,4 @@
+[submodule "lib"]
+	path = lib
+	url = ../MRT3216-Lib.git
+	branch = main

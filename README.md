@@ -1,1 +1,92 @@
 # MRT3216-2027-Testy
+
+Robot code for **Testy**, FRC Team 3216's swerve test robot: a drive base with cameras, used to
+test vision and autos on the 2027 control system (Systemcore) before the competition robot exists.
+The competition robot's repo starts from this one.
+
+- WPILib **2027.0.0-alpha-7**, Java 25, Commands v2
+- AdvantageKit logging and replay, Phoenix 6 swerve, PathPlanner, PhotonVision (+ optional
+  Limelight for comparison)
+- Shared code (drive, vision, autos, utilities) comes from [MRT3216-Lib](https://github.com/MRT3216/MRT3216-Lib) in the
+  `lib/` submodule
+
+## Getting started
+
+```bash
+git clone --recurse-submodules https://github.com/MRT3216/MRT3216-2027-Testy.git
+```
+
+If `lib/` is empty (cloned without `--recurse-submodules`), run
+`git submodule update --init --recursive`. The build tells you this too.
+
+The full submodule cheat sheet (pulling, updating the lib, changing lib code) is in
+`lib/README.md`.
+
+## Where things are
+
+| Path | What |
+|---|---|
+| `src/main/java/frc/robot/RobotContainer.java` | Picks real, sim or replay hardware; button bindings; auto chooser |
+| `src/main/java/frc/robot/generated/TunerConstants.java` | Swerve CAN IDs, offsets, gear ratios, gains (Tuner X format) |
+| `src/main/java/frc/robot/constants/DriveConstants.java` | Motor type, mass, MOI, PathPlanner gains |
+| `src/main/java/frc/robot/constants/VisionConstants.java` | Cameras, field layout, allowed tags, vision trust values |
+| `src/main/deploy/pathplanner/` | PathPlanner paths and autos (make them in the PathPlanner app) |
+| `lib/` | MRT3216-Lib |
+
+## Controls (driver, port 0)
+
+| Input | Action |
+|---|---|
+| Left stick | Drive (field relative) |
+| Right stick X | Turn |
+| A (hold) | Hold heading, snapped to the nearest 45 degrees |
+| B (hold) | Lock wheels in an X |
+| X (hold) | Drive to 1 m in front of the nearest AprilTag (vision accuracy check) |
+| Y | Reset heading: robot front faces away from our driver station |
+| View | Camera mount check (see below) |
+
+## Testing vision
+
+Every camera logs under `Vision/Camera<i>` in AdvantageScope: accepted and rejected poses, the
+reason for each rejection, std devs, latency and the camera mount. `Vision/Summary` has the totals.
+
+**Cameras.** `VisionConstants.PHOTON_CAMERAS` lists the PhotonVision cameras; add a line for a third
+or fourth camera. The name must match the PhotonVision UI exactly.
+
+**Limelight comparison.** Set `LIMELIGHT_ENABLED = true` once it is mounted. It runs **log-only**:
+its MegaTag 2 poses go through the same rules and are logged, but never move the robot pose, so
+both systems are judged against the same ground truth. The code pushes its mount and the robot
+heading to it, so set the mount in `VisionConstants`, not in the Limelight UI.
+
+**Camera mount check.** Put the robot at a measured spot, square to a tag 1.5 to 2 m away. Under
+`/Tuning/TransformCheck` set the robot X, Y and heading, the tag ID and the camera index, then press
+View. After 2 s, `Vision/TransformCheck/<camera>` shows the solved mount, the CAD mount and the
+difference. Accept CAD when it is under 1 cm and 1 degree; otherwise find the cause.
+
+The full tuning procedure (calibration, mount check, measuring the trust values, latency check) is
+in the 2027 vision review doc.
+
+## Before the first drive: confirm these
+
+These were carried over from the 2025 Testy code or are placeholders:
+
+- **Drive motors:** Kraken X60 assumed (`DriveConstants.DRIVE_MOTOR`). Affects sim and PathPlanner only.
+- **CAN bus:** devices on a CANivore named `Drivetrain` (as in 2025). If the swerve moves to a
+  Systemcore CAN port, change `kCANBus` in `TunerConstants` and set `DriveConstants.CAN_FD` to match.
+- **Encoder offsets and inverts:** from 2025. Re-run Tuner X if modules were rebuilt.
+- **Mass and MOI:** template placeholders until Testy is weighed.
+- **Cameras:** names and mounts are placeholders except Center_Cam's 2025 mount.
+
+## Running
+
+- **Simulate:** WPILib: Simulate Robot Code. Open AdvantageScope and connect to the simulator.
+- **Replay a log:** set `Constants.simMode = Mode.REPLAY`, run `./gradlew simulateJava`, and pick
+  the log in AdvantageScope. `./gradlew replayWatch` re-runs replay whenever the code changes.
+- **Deploy:** WPILib: Deploy Robot Code. Deploying from a branch whose name starts with `event`
+  commits your changes automatically first.
+- **Tests:** `./gradlew test`
+
+## License
+
+BSD 3-Clause, see `LICENSE`. Based on the AdvantageKit templates (`AdvantageKit-License.md`);
+WPILib terms are in `WPILib-License.md`.

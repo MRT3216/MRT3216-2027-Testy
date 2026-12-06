@@ -1,0 +1,33 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Compile and test
+    runs-on: ubuntu-latest
+    steps:
+      # Checks out MRT3216-Lib into lib/ too. If this step fails with "not our ref", the lib
+      # commit this branch points to was never pushed: push it from lib/ and re-run.
+      # If MRT3216-Lib is private, add a LIB_READ_TOKEN secret (a fine-grained token with read
+      # access to MRT3216-Lib) to this repo.
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          token: ${{ secrets.LIB_READ_TOKEN || github.token }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build and run unit tests
+        run: ./gradlew build
+      - name: Show lib commit
+        run: git -C lib log -1 --format='MRT3216-Lib %h %s'
