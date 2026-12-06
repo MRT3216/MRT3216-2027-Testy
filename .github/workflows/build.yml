@@ -31,3 +31,16 @@ jobs:
         run: ./gradlew build
       - name: Show lib commit
         run: git -C lib log -1 --format='MRT3216-Lib %h %s'
+
+  workflow-rules:
+    name: Shared rules check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Install the shared agent-workflow tools
+        run: npm ci
+      - name: Shared rules block has not drifted
+        run: npx --no-install agent-workflow rules check
