@@ -31,9 +31,13 @@ public class TunerConstants {
         .withStaticFeedforwardSign(StaticFeedforwardSignValue.UseClosedLoopSign);
     // When using closed-loop control, the drive motor uses the control
     // output type specified by SwerveModuleConstants.DriveMotorClosedLoopOutput
+    // Drive gains are in WHEEL rotations: the lib's ModuleIOTalonFX sets SensorToMechanismRatio to
+    // the drive gear ratio, so velocity is wheel rotations per second. Tuner X (and the 2025 code)
+    // gave kP 0.1 and kV 0.124 per MOTOR rotation; multiply by kDriveGearRatio (6.746) to convert.
+    // Check: 12 V / 0.8365 = 14.3 wheel rot/s = 4.58 m/s with 2 in wheels, close to kSpeedAt12Volts.
     private static final Slot0Configs driveGains = new Slot0Configs()
-        .withKP(0.1).withKI(0).withKD(0)
-        .withKS(0).withKV(0.124);
+        .withKP(0.1 * TunerConstants.kDriveGearRatio).withKI(0).withKD(0)
+        .withKS(0).withKV(0.124 * TunerConstants.kDriveGearRatio);
 
     // The closed-loop output type to use for the steer motors;
     // This affects the PID/FF gains for the steer motors
