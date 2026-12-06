@@ -3,6 +3,14 @@
   "referenceDocs": [
     "README.md"
   ],
+  "ownerReviewPaths": [
+    "lib",
+    "src/main/java/frc/robot/generated/TunerConstants.java",
+    "src/main/java/frc/robot/constants/DriveConstants.java",
+    "src/main/java/frc/robot/constants/VisionConstants.java",
+    "vendordeps/",
+    "build.gradle"
+  ],
   "forbiddenActions": [
     "deploy code to a robot (`./gradlew deploy` or WPILib: Deploy)",
     "commit MRT3216-Lib changes inside `lib/` (they go through MRT3216-Lib's own pull requests)"
