@@ -58,6 +58,13 @@ public class RobotContainer {
             new LoggedTunableNumber("TransformCheck/RobotDeg", 0.0);
     private final LoggedNetworkChooser<Command> autoChooser;
 
+    /**
+     * Sim only: fraction of wheel travel lost to slip, so odometry drifts from where the simulated
+     * robot really is ({@code Drive/SimTruePose}) and vision has something to correct. Try 0.05.
+     */
+    private final LoggedTunableNumber simSlipFraction =
+            new LoggedTunableNumber("Drive/SimSlipFraction", 0.0);
+
     public RobotContainer() {
         SwerveConfig config = DriveConstants.CONFIG;
         List<CameraConfig> cameras = VisionConstants.allCameras();
@@ -95,7 +102,7 @@ public class RobotContainer {
                             isLimelight(i)
                                     ? new VisionIO() {}
                                     : new VisionIOPhotonVisionSim(
-                                            cameras.get(i), VisionConstants.FIELD, drive::getPose);
+                                            cameras.get(i), VisionConstants.FIELD, drive::getSimTruePose);
                 }
             }
             default -> {
@@ -250,7 +257,11 @@ public class RobotContainer {
     }
 
     /** Called every loop from {@link Robot#robotPeriodic()}, after the scheduler. */
-    public void periodic() {}
+    public void periodic() {
+        if (Constants.currentMode == Constants.Mode.SIM) {
+            drive.setSimSlipFraction(simSlipFraction.get());
+        }
+    }
 
     /** The command to run in autonomous. */
     public Command getAutonomousCommand() {
