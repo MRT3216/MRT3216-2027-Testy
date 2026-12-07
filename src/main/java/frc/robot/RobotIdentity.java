@@ -24,10 +24,9 @@ public final class RobotIdentity {
         MISMATCH
     }
 
-    private static final Alert wrongRobotAlert =
-            new Alert("RobotIdentity/WrongRobot", "", Alert.Level.HIGH);
-    private static final Alert serialNotSetAlert =
-            new Alert("RobotIdentity/SerialNotSet", "", Alert.Level.LOW);
+    // Built on first use, so unit tests of check() never load the alert system.
+    private static Alert wrongRobotAlert;
+    private static Alert serialNotSetAlert;
 
     /** Compares serial numbers, ignoring case and surrounding spaces. */
     public static Status check(String expected, String actual) {
@@ -45,6 +44,10 @@ public final class RobotIdentity {
     /** Checks {@code actualSerial} against {@link Constants#EXPECTED_SERIAL} and sets the alerts. */
     public static Status checkAndAlert(String actualSerial) {
         Status status = check(Constants.EXPECTED_SERIAL, actualSerial);
+        if (wrongRobotAlert == null) {
+            wrongRobotAlert = new Alert("RobotIdentity/WrongRobot", "", Alert.Level.HIGH);
+            serialNotSetAlert = new Alert("RobotIdentity/SerialNotSet", "", Alert.Level.LOW);
+        }
         wrongRobotAlert.setText(
                 "Wrong robot? This code is Testy's (serial "
                         + Constants.EXPECTED_SERIAL
@@ -53,9 +56,8 @@ public final class RobotIdentity {
                         + ". Drive constants may not fit this robot.");
         wrongRobotAlert.set(status == Status.MISMATCH);
         serialNotSetAlert.setText(
-                "Testy's serial is not recorded: set Constants.EXPECTED_SERIAL to \""
-                        + actualSerial
-                        + "\" so the wrong-robot check can run.");
+                "Testy's serial is not recorded: copy RobotSerial from this run's log metadata"
+                        + " into Constants.EXPECTED_SERIAL so the wrong-robot check can run.");
         serialNotSetAlert.set(status == Status.NOT_SET);
         return status;
     }
