@@ -20,6 +20,7 @@ import org.wpilib.command2.Command;
 import org.wpilib.command2.CommandScheduler;
 import org.wpilib.hardware.hal.AllianceStationID;
 import org.wpilib.simulation.DriverStationSim;
+import org.wpilib.system.RobotController;
 
 /** Robot lifecycle: sets up AdvantageKit logging, then hands off to {@link RobotContainer}. */
 public class Robot extends LoggedRobot {
@@ -40,6 +41,13 @@ public class Robot extends LoggedRobot {
                     case 1 -> "Uncommitted changes";
                     default -> "Unknown";
                 });
+
+        // Record which controller this is, and warn if it is not Testy's (alert only, never stops)
+        String serial = "";
+        if (Constants.currentMode == Constants.Mode.REAL) {
+            serial = RobotController.getSerialNumber();
+            Logger.recordMetadata("RobotSerial", serial);
+        }
 
         // Set up data receivers and replay source
         switch (Constants.currentMode) {
@@ -63,6 +71,9 @@ public class Robot extends LoggedRobot {
         Logger.start();
 
         LoggedTunableNumber.setTuningMode(Constants.tuningMode);
+        if (Constants.currentMode == Constants.Mode.REAL) {
+            RobotIdentity.checkAndAlert(serial);
+        }
         logActiveCommands();
 
         robotContainer = new RobotContainer();
