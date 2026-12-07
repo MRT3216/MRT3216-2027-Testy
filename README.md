@@ -109,7 +109,11 @@ fails the build.
 - **Replay a log:** set `Constants.simMode = Mode.REPLAY`, run `./gradlew simulateJava`, and pick
   the log in AdvantageScope. `./gradlew replayWatch` re-runs replay whenever the code changes.
 - **Deploy:** WPILib: Deploy Robot Code. Deploying from a branch whose name starts with `event`
-  commits your changes automatically first.
+  commits your changes automatically first, and is refused while `Constants.tuningMode` is
+  `true` (add `-PallowTuningMode` to a command-line deploy to override once).
+- **Wrong-robot check:** on the robot, the code compares the Systemcore serial number with
+  `Constants.EXPECTED_SERIAL` and raises an alert on a mismatch (it never stops the robot). The
+  serial is logged as `RobotSerial` metadata: copy it from the first real log into the constant.
 - **Tests:** `./gradlew test`
 
 ## License

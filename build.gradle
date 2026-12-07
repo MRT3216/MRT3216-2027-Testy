@@ -155,3 +155,38 @@ tasks.register("eventDeploy") {
     }
 }
 createVersionFile.dependsOn(eventDeploy)
+
+// Refuse to deploy from an event branch while Constants.tuningMode is true: tuning mode publishes
+// every LoggedTunableNumber to NetworkTables, so a dashboard edit could change the robot in a match.
+// Override for one deploy with: ./gradlew deploy -PallowTuningMode
+tasks.register("checkTuningMode") {
+    doLast {
+        def deploying = project.gradle.startParameter.taskNames.any({ it.toLowerCase().contains("deploy") })
+        if (!deploying || project.hasProperty("allowTuningMode")) {
+            return
+        }
+        def git = providers.exec {
+            workingDir(projectDir)
+            commandLine 'git', 'branch', '--show-current'
+            ignoreExitValue = true
+        }
+        def branch = git.standardOutput.asText.get().trim()
+        if (!branch.startsWith("event")) {
+            return
+        }
+        def constants = file("src/main/java/frc/robot/Constants.java").text
+        def setting = (constants =~ /(?m)^\s*public static final boolean tuningMode\s*=\s*(true|false)\s*;/)
+        if (!setting.find()) {
+            throw new GradleException(
+                "Deploy blocked: could not find 'tuningMode = true/false' in Constants.java, so the "
+                + "event-branch tuning check cannot run. Fix the check in build.gradle, or deploy "
+                + "with -PallowTuningMode.")
+        }
+        if (setting.group(1) == "true") {
+            throw new GradleException(
+                "Deploy blocked: Constants.tuningMode is true on event branch '$branch'. Set it to "
+                + "false for competition, or deploy with -PallowTuningMode if you really mean it.")
+        }
+    }
+}
+eventDeploy.dependsOn(checkTuningMode)

@@ -21,6 +21,13 @@ public final class Constants {
      */
     public static final boolean tuningMode = true;
 
+    /**
+     * Serial number of Testy's Systemcore, logged as {@code RobotSerial} metadata on every real run.
+     * When this code starts on a controller with another serial (for example the competition robot),
+     * {@link RobotIdentity} raises an alert. Empty means not recorded yet.
+     */
+    public static final String EXPECTED_SERIAL = "";
+
     public enum Mode {
         /** Running on a real robot. */
         REAL,
