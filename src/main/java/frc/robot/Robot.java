@@ -14,6 +14,7 @@ import org.littletonrobotics.junction.Logger;
 import org.littletonrobotics.junction.networktables.NT4Publisher;
 import org.littletonrobotics.junction.wpilog.WPILOGReader;
 import org.littletonrobotics.junction.wpilog.WPILOGWriter;
+import org.mrt3216.lib.util.LoggedTracer;
 import org.mrt3216.lib.util.LoggedTunableNumber;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.CommandScheduler;
@@ -86,9 +87,13 @@ public class Robot extends LoggedRobot {
 
     @Override
     public void robotPeriodic() {
+        // Times each stage of the loop under LoggedTracer/ (the drive and vision record their own).
+        LoggedTracer.reset();
         // Runs the scheduler: polls buttons, runs commands and calls every subsystem's periodic().
         CommandScheduler.getInstance().run();
+        LoggedTracer.record("Commands");
         robotContainer.periodic();
+        LoggedTracer.record("RobotContainer");
     }
 
     @Override
