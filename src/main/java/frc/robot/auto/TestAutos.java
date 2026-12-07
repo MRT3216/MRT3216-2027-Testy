@@ -57,6 +57,10 @@ public final class TestAutos {
         Pose2d blueStart = auto.getStartingPose();
         return auto.finallyDo(
                         interrupted -> {
+                            if (blueStart == null) {
+                                // The auto file failed to load (PathPlanner already reported it).
+                                return;
+                            }
                             Pose2d start = AllianceFlipUtil.apply(blueStart);
                             Transform2d error = drive.getPose().minus(start);
                             Logger.recordOutput("Auto/ReturnCheck/StartPose", start);
