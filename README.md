@@ -77,6 +77,32 @@ These were carried over from the 2025 Testy code or are placeholders:
 - **Mass and MOI:** template placeholders until Testy is weighed.
 - **Cameras:** names and mounts are placeholders except Center_Cam's 2025 mount.
 
+## Testing autos
+
+Autos are made in the **PathPlanner** app (open this repo's folder in it); paths and autos are
+saved under `src/main/deploy/pathplanner/`. The starter autos are in the "Testing" folder and all
+start in the blue alliance zone, facing away from the driver station. Each one resets the robot
+pose to its start, so on a practice floor you only need about 3 m x 2 m clear in front of and to
+the left of the robot.
+
+| Auto | What it checks |
+|---|---|
+| Test - Drive Forward (timed, no path) | Drives 1 m/s forward for 2 s. No path, odometry or vision: try it first |
+| Test - Drive Forward 2m | Straight 2 m path at up to 2 m/s |
+| Test - Out and Back | 2 m out, 2 m back; should end on the start mark |
+| Test - S Curve | 2 m forward, 1.5 m left, turning to face left while driving |
+| Test - S Curve and Back | The S curve and back to the start |
+| ... (return check) | Same auto, and logs under `Auto/ReturnCheck` how far odometry says it ended from the start |
+
+For a return check, tape the start spot on the floor. `Auto/ReturnCheck/ErrorMeters` is the
+path-following error as odometry sees it; the tape-to-robot distance after the run is odometry
+drift. Path gains are `PATH_TRANSLATION_PID` and `PATH_ROTATION_PID` in `DriveConstants`.
+
+`src/main/deploy/pathplanner/settings.json` holds Testy's size and drivetrain for the PathPlanner
+app only (the robot code builds its own config from `DriveConstants`). Bumper size is a guess
+(0.84 m square): confirm it. A unit test loads every path and auto, so a broken or renamed path
+fails the build.
+
 ## Running
 
 - **Simulate:** WPILib: Simulate Robot Code. Open AdvantageScope and connect to the simulator.

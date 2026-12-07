@@ -3,6 +3,7 @@
 
 package frc.robot;
 
+import frc.robot.auto.TestAutos;
 import frc.robot.constants.DriveConstants;
 import frc.robot.constants.VisionConstants;
 import java.util.List;
@@ -146,6 +147,15 @@ public class RobotContainer {
 
     /** Characterization and test routines, next to the PathPlanner autos in the chooser. */
     private void addTestRoutines() {
+        // Starter autos (see TestAutos). The plain PathPlanner versions are in the chooser too.
+        autoChooser.add("Test - Drive Forward (timed, no path)", TestAutos.driveForwardTimed(drive));
+        autoChooser.add(
+                "Test - Out and Back (return check)",
+                TestAutos.returnToStartCheck(drive, "Test - Out and Back"));
+        autoChooser.add(
+                "Test - S Curve and Back (return check)",
+                TestAutos.returnToStartCheck(drive, "Test - S Curve and Back"));
+
         autoChooser.add(
                 "Drive Wheel Radius Characterization", DriveCommands.wheelRadiusCharacterization(drive));
         autoChooser.add(
