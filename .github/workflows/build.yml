@@ -17,6 +17,8 @@ jobs:
   build:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     name: Compile and test
+    # Stays on GitHub: PhotonLib's 2027 alpha ships no Linux ARM64 native library, so the simulation test fails with an
+    # UnsatisfiedLinkError on the laptop runner. Move it once photonlib.json lists linuxarm64.
     runs-on: ubuntu-latest
     steps:
       # Checks out MRT3216-Lib into lib/ too. If this step fails with "not our ref", the lib
@@ -40,7 +42,7 @@ jobs:
   workflow-rules:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     name: Shared rules check
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'laptop' }}   # the laptop runner (CI runner section of docs/OPERATIONS.md in the sponsors repo); CI_RUNNER=ubuntu-latest falls back to GitHub
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
