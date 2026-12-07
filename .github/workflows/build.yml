@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
   pull_request:
+    # Not on a draft's commits (agents run the tests before every push, and each run bills the MRT3216 organization's
+    # Actions minutes): marking the PR ready runs CI, and the agent-workflow gate marks it ready before it merges. A job
+    # skipped on a draft reports as skipped, which the gate never counts as green.
+    types: [opened, synchronize, reopened, ready_for_review]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -11,6 +15,7 @@ concurrency:
 
 jobs:
   build:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     name: Compile and test
     runs-on: ubuntu-latest
     steps:
@@ -33,6 +38,7 @@ jobs:
         run: git -C lib log -1 --format='MRT3216-Lib %h %s'
 
   workflow-rules:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     name: Shared rules check
     runs-on: ubuntu-latest
     steps:
