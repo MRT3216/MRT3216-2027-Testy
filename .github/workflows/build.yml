@@ -17,9 +17,11 @@ jobs:
   build:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     name: Compile and test
-    # Stays on GitHub: PhotonLib's 2027 alpha ships no Linux ARM64 native library, so the simulation test fails with an
-    # UnsatisfiedLinkError on the laptop runner. Move it once photonlib.json lists linuxarm64.
-    runs-on: ubuntu-latest
+    # On the laptop runner through x64 emulation: PhotonLib's 2027 alpha ships no Linux ARM64 native library, so the
+    # laptop (ARM64 WSL) runs an x64 JDK (/opt/temurin-25-x64) through qemu's binfmt handler, and GradleRIO loads the
+    # linuxx86-64 natives (agent-workflow docs/PLAN.md, Phase I). Drop the emulation once photonlib.json lists linuxarm64.
+    runs-on: ${{ vars.CI_RUNNER || 'laptop' }}   # the laptop runner (CI runner section of docs/OPERATIONS.md in the sponsors repo); CI_RUNNER=ubuntu-latest falls back to GitHub
+    timeout-minutes: 20   # a hung emulated build would otherwise hold a laptop runner for 6 hours
     steps:
       # Checks out MRT3216-Lib into lib/ too. If this step fails with "not our ref", the lib
       # commit this branch points to was never pushed: push it from lib/ and re-run.
@@ -30,10 +32,23 @@ jobs:
           submodules: recursive
           token: ${{ secrets.LIB_READ_TOKEN || github.token }}
       - uses: actions/setup-java@v4
+        if: runner.environment == 'github-hosted'
         with:
           distribution: temurin
           java-version: 25
+      # The laptop: the x64 JDK installed in the runners' WSL. qemu 8.2 crashes the C2 JIT compiler, so the JVM stops at
+      # C1 and uses the serial collector; JAVA_TOOL_OPTIONS reaches every JVM the build starts (Gradle daemon, tests).
+      - name: Use the x64 JDK under emulation
+        if: runner.environment != 'github-hosted'
+        run: |
+          test -x /opt/temurin-25-x64/bin/java || { echo "::error::No x64 JDK at /opt/temurin-25-x64 on this runner (agent-workflow docs/PLAN.md, Phase I)"; exit 1; }
+          echo "JAVA_HOME=/opt/temurin-25-x64" >> "$GITHUB_ENV"
+          echo "/opt/temurin-25-x64/bin" >> "$GITHUB_PATH"
+          echo "JAVA_TOOL_OPTIONS=-XX:TieredStopAtLevel=1 -XX:+UseSerialGC" >> "$GITHUB_ENV"
+      # GitHub's cache only on GitHub's machines: the laptop keeps its Gradle home between runs, and restoring a cache
+      # into it could clash with another build running there at the same time.
       - uses: gradle/actions/setup-gradle@v4
+        if: runner.environment == 'github-hosted'
       - name: Build and run unit tests
         run: ./gradlew build
       - name: Show lib commit
