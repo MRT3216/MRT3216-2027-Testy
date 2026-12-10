@@ -68,6 +68,9 @@ in the 2027 vision review doc.
 
 ## Before the first drive: confirm these
 
+The step-by-step first-day procedure, with pass/fail checks for each phase, is in
+[docs/first-day-test-plan.md](docs/first-day-test-plan.md).
+
 These were carried over from the 2025 Testy code or are placeholders:
 
 - **Drive motors:** Kraken X60 assumed (`DriveConstants.DRIVE_MOTOR`). Affects sim and PathPlanner only.
