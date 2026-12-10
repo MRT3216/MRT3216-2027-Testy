@@ -5,6 +5,7 @@ package frc.robot;
 
 import frc.robot.auto.TestAutos;
 import frc.robot.constants.DriveConstants;
+import frc.robot.constants.TeleopTuning;
 import frc.robot.constants.VisionConstants;
 import java.util.List;
 import org.littletonrobotics.junction.networktables.LoggedNetworkChooser;
@@ -21,7 +22,6 @@ import org.mrt3216.lib.drive.SwerveDrive;
 import org.mrt3216.lib.robot.RobotBody;
 import org.mrt3216.lib.robot.RobotMode;
 import org.mrt3216.lib.util.AllianceFlipUtil;
-import org.mrt3216.lib.util.GeometryUtil;
 import org.mrt3216.lib.util.LoggedTunableNumber;
 import org.mrt3216.lib.vision.CameraConfig;
 import org.mrt3216.lib.vision.Vision;
@@ -33,10 +33,8 @@ import org.wpilib.command2.Command;
 import org.wpilib.command2.Commands;
 import org.wpilib.command2.button.CommandXboxController;
 import org.wpilib.command2.sysid.SysIdRoutine;
-import org.wpilib.fields.FieldTag;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
-import org.wpilib.math.geometry.Translation2d;
 
 /**
  * Builds Testy's subsystems, button bindings and auto chooser.
@@ -212,7 +210,11 @@ public class RobotContainer implements RobotBody {
 
         // X (hold): drive to 1 m in front of the closest AprilTag. Good for checking vision
         // accuracy: the robot should stop square to the tag at the same spot every time.
-        driver.x().whileTrue(new DriveToPose(drive, this::poseInFrontOfNearestTag, DriveToPose.Config.defaults(), false));
+        // The tag is chosen once, when the button goes down (not every loop, which flips the target
+        // near the midpoint between two tags), with Testy's lower speed limits, and nothing happens
+        // when no tag is within a few meters.
+        // The deferred proxy only claims the drivetrain when a valid target exists.
+        driver.x().whileTrue(Commands.deferredProxy(this::tagApproachCommand));
 
         // View (in Utility mode, robot at a measured pose facing a tag): check a camera's CAD
         // mount. Set the pose, tag and camera under /Tuning/TransformCheck first; results are
@@ -244,21 +246,14 @@ public class RobotContainer implements RobotBody {
                                 .ignoringDisable(true));
     }
 
-    /** The point 1 m in front of the AprilTag closest to the robot. */
-    private Pose2d poseInFrontOfNearestTag() {
-        Translation2d robot = drive.getPose().getTranslation();
-        FieldTag nearest = null;
-        double nearestDistance = Double.POSITIVE_INFINITY;
-        for (FieldTag tag : VisionConstants.FIELD.getTags()) {
-            double distance = tag.getPose().toPose2d().getTranslation().getDistance(robot);
-            if (distance < nearestDistance) {
-                nearestDistance = distance;
-                nearest = tag;
-            }
-        }
-        return nearest == null
-                ? drive.getPose()
-                : GeometryUtil.poseInFrontOfTag(nearest.getPose(), 1.0, 0.0);
+    private Command tagApproachCommand() {
+        return TagApproach.poseInFrontOfNearestTag(
+                        VisionConstants.FIELD,
+                        drive.getPose(),
+                        TeleopTuning.MAX_TAG_DISTANCE_METERS,
+                        TeleopTuning.TAG_APPROACH_DISTANCE_METERS)
+                .<Command>map(target -> new DriveToPose(drive, () -> target, TeleopTuning.tagApproachConfig(), false))
+                .orElseGet(Commands::none);
     }
 
     /** Called every loop from Lib's {@code MrtRobot.robotPeriodic()}, after the scheduler. */
