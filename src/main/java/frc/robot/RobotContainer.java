@@ -18,6 +18,8 @@ import org.mrt3216.lib.drive.ModuleIOSim;
 import org.mrt3216.lib.drive.ModuleIOTalonFX;
 import org.mrt3216.lib.drive.SwerveConfig;
 import org.mrt3216.lib.drive.SwerveDrive;
+import org.mrt3216.lib.robot.RobotBody;
+import org.mrt3216.lib.robot.RobotMode;
 import org.mrt3216.lib.util.AllianceFlipUtil;
 import org.mrt3216.lib.util.GeometryUtil;
 import org.mrt3216.lib.util.LoggedTunableNumber;
@@ -43,7 +45,7 @@ import org.wpilib.math.geometry.Translation2d;
  * robot exists. All the drive, vision and auto code is in MRT3216-Lib; this class only picks the
  * hardware for each mode and wires it up.
  */
-public class RobotContainer {
+public class RobotContainer implements RobotBody {
     private final SwerveDrive drive;
     private final Vision vision;
 
@@ -259,14 +261,16 @@ public class RobotContainer {
                 : GeometryUtil.poseInFrontOfTag(nearest.getPose(), 1.0, 0.0);
     }
 
-    /** Called every loop from {@link Robot#robotPeriodic()}, after the scheduler. */
+    /** Called every loop from Lib's {@code MrtRobot.robotPeriodic()}, after the scheduler. */
+    @Override
     public void periodic() {
-        if (Constants.currentMode == Constants.Mode.SIM) {
+        if (Constants.currentMode == RobotMode.SIM) {
             drive.setSimSlipFraction(simSlipFraction.get());
         }
     }
 
     /** The command to run in autonomous. */
+    @Override
     public Command getAutonomousCommand() {
         return autoChooser.get();
     }
