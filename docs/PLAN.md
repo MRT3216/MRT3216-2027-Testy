@@ -11,5 +11,25 @@ Tiers: **light** (docs, small mechanical edits), **standard** (normal code), **h
 
 ## Phases
 
-None yet.
+1. [ ] **Phase 1.** Headless sim test for the required log keys (issue #25). Run the robot loop in sim and assert the audit's required AdvantageKit keys reach the log, so a logging gap like MRT3216-Lib L1 cannot pass CI again. Files: a new test under `src/test/`; `build.gradle` only if the test needs a new task (then it stops for Dan). **Agent:** Codex / Claude. **Tier:** standard.
+2. [ ] **Phase 2.** X button: latch the pressed tag, cap DriveToPose speed, scale the teleop turn rate (issue #27). Files: `RobotContainer.java`, `constants/DriveConstants.java` (owner-reviewed, stops for Dan). **Agent:** interactive with Dan. **Tier:** high-risk.
+3. [ ] **Phase 3.** First SystemCore day: confirm the placeholder constants (issue #28). Files: `constants/DriveConstants.java`, `constants/VisionConstants.java`, `TunerConstants.java`, `src/main/deploy/pathplanner/settings.json` (all owner-reviewed). **Agent:** interactive with Dan on the first hardware day. **Tier:** standard.
+
+## Phase 1
+
+- Write a headless test that builds `RobotContainer`, runs the robot loop in sim (enabled), and captures the AdvantageKit log.
+- Assert the audit's required keys (drive pose, module states, chassis velocities, vision summaries) appear.
+- Owner review if `build.gradle` needs a new task.
+
+## Phase 2
+
+- Latch the target tag when the X button is pressed instead of re-finding the nearest tag every loop.
+- Check the spot in front of the tag is reachable and cap the DriveToPose speed.
+- Scale the teleop turn rate so full stick is not top speed divided by module radius.
+- High-risk: run interactively with Dan; `DriveConstants.java` stops for him.
+
+## Phase 3
+
+- Work the checklist in issue #28 on the first hardware day: motor types, mass with bumpers and battery, moment of inertia (also in `pathplanner/settings.json`), camera names and mounts.
+- Every touched file is owner-reviewed; Dan confirms each value.
 

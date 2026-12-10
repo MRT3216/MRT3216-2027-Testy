@@ -163,18 +163,21 @@ public class RobotContainer {
                 "Test - S Curve and Back (return check)",
                 TestAutos.returnToStartCheck(drive, "Test - S Curve and Back"));
 
-        autoChooser.add(
-                "Drive Wheel Radius Characterization", DriveCommands.wheelRadiusCharacterization(drive));
-        autoChooser.add(
-                "Drive Simple FF Characterization", DriveCommands.feedforwardCharacterization(drive));
-        autoChooser.add(
-                "Drive SysId (Quasistatic Forward)", drive.sysIdQuasistatic(SysIdRoutine.Direction.FORWARD));
-        autoChooser.add(
-                "Drive SysId (Quasistatic Reverse)", drive.sysIdQuasistatic(SysIdRoutine.Direction.REVERSE));
-        autoChooser.add(
-                "Drive SysId (Dynamic Forward)", drive.sysIdDynamic(SysIdRoutine.Direction.FORWARD));
-        autoChooser.add(
-                "Drive SysId (Dynamic Reverse)", drive.sysIdDynamic(SysIdRoutine.Direction.REVERSE));
+        // Characterization and SysId only belong on the chooser while tuning mode is on.
+        if (Constants.tuningMode) {
+            autoChooser.add(
+                    "Drive Wheel Radius Characterization", DriveCommands.wheelRadiusCharacterization(drive));
+            autoChooser.add(
+                    "Drive Simple FF Characterization", DriveCommands.feedforwardCharacterization(drive));
+            autoChooser.add(
+                    "Drive SysId (Quasistatic Forward)", drive.sysIdQuasistatic(SysIdRoutine.Direction.FORWARD));
+            autoChooser.add(
+                    "Drive SysId (Quasistatic Reverse)", drive.sysIdQuasistatic(SysIdRoutine.Direction.REVERSE));
+            autoChooser.add(
+                    "Drive SysId (Dynamic Forward)", drive.sysIdDynamic(SysIdRoutine.Direction.FORWARD));
+            autoChooser.add(
+                    "Drive SysId (Dynamic Reverse)", drive.sysIdDynamic(SysIdRoutine.Direction.REVERSE));
+        }
     }
 
     private void configureBindings() {
