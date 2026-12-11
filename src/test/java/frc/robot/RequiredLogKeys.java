@@ -36,11 +36,22 @@ final class RequiredLogKeys {
         return keys;
     }
 
-    /** Inputs of each camera. */
+    /** Vision outputs written every loop, whatever the cameras see (Lib's {@code Vision.periodic}). */
+    static final List<String> VISION_SUMMARY =
+            List.of(
+                    "/RealOutputs/Vision/Summary/TagPoses",
+                    "/RealOutputs/Vision/Summary/Accepted",
+                    "/RealOutputs/Vision/Summary/Rejected",
+                    "/RealOutputs/Vision/Summary/FusedCount",
+                    "/RealOutputs/Vision/Summary/PrecisionMode");
+
+    /** Inputs and per-camera outputs of each camera. */
     static List<String> cameras(int cameraCount) {
         List<String> keys = new ArrayList<>();
         for (int i = 0; i < cameraCount; i++) {
             keys.add("/Vision/Camera" + i + "/Connected");
+            keys.add("/RealOutputs/Vision/Camera" + i + "/Accepted");
+            keys.add("/RealOutputs/Vision/Camera" + i + "/Rejected");
         }
         return keys;
     }
@@ -49,6 +60,7 @@ final class RequiredLogKeys {
     static List<String> all(int cameraCount) {
         List<String> keys = new ArrayList<>(DRIVE);
         keys.addAll(driveModules());
+        keys.addAll(VISION_SUMMARY);
         keys.addAll(cameras(cameraCount));
         return keys;
     }

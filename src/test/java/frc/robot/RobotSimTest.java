@@ -3,6 +3,7 @@
 
 package frc.robot;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -22,6 +23,7 @@ import org.wpilib.hardware.hal.AllianceStationID;
 import org.wpilib.hardware.hal.HAL;
 import org.wpilib.hardware.hal.RobotMode;
 import org.wpilib.simulation.DriverStationSim;
+import org.wpilib.simulation.SimHooks;
 
 /**
  * Runs the whole robot headless in simulation: builds {@link RobotContainer} (so a constructor that
@@ -30,18 +32,28 @@ import org.wpilib.simulation.DriverStationSim;
  * when
  *
  * <ul>
+ *   <li>the auto does not run for its whole timeout, or does not end after it,
  *   <li>any loop throws,
  *   <li>loops overrun in a storm (more than a tenth of them slower than {@link #SLOW_LOOP_MS}),
  *   <li>a key from {@link RequiredLogKeys} never reached the log.
  * </ul>
+ *
+ * <p>Robot time is simulated: timing is paused and each loop steps it by {@link #LOOP_SECONDS}, so
+ * the auto's timeout does not depend on how fast the machine runs the loops. The short real sleep
+ * only lets background threads (logger, NetworkTables) keep up.
  *
  * <p>It does not check values (pose accuracy, auto path following). One test only: PathPlanner's
  * AutoBuilder can be configured once per JVM, so everything runs in a single method.
  */
 class RobotSimTest {
     private static final int DISABLED_LOOPS = 25;
-    private static final int AUTO_LOOPS = 60; // about 1.2 s, with the 20 ms pause per loop
-    private static final long LOOP_PAUSE_MS = 20;
+    private static final double LOOP_SECONDS = 0.02;
+    /** Loops that fit inside the timed auto's timeout, with margin (1.2 s of a 2 s auto). */
+    private static final int AUTO_LOOPS = (int) Math.round(0.6 * TestAutos.TIMED_SECONDS / LOOP_SECONDS);
+    /** Loops that run past the timeout, with margin (to 2.4 s). */
+    private static final int PAST_TIMEOUT_LOOPS =
+            (int) Math.round(0.6 * TestAutos.TIMED_SECONDS / LOOP_SECONDS);
+    private static final long LOOP_PAUSE_MS = 5;
     private static final long SLOW_LOOP_MS = 250;
 
     /** Remembers every key of every table the logger sends out. */
@@ -68,12 +80,14 @@ class RobotSimTest {
         if (elapsedMs > SLOW_LOOP_MS) {
             slowLoops++;
         }
+        SimHooks.stepTiming(LOOP_SECONDS);
         Thread.sleep(LOOP_PAUSE_MS);
     }
 
     @Test
     void robotRunsDisabledThenAutonomousAndLogsTheRequiredKeys() throws InterruptedException {
         assertTrue(HAL.initialize());
+        SimHooks.pauseTiming();
         Logger.AdvancedHooks.disableRobotBaseCheck();
         KeyCollector collector = new KeyCollector();
         Logger.addDataReceiver(collector);
@@ -99,7 +113,15 @@ class RobotSimTest {
             for (int i = 0; i < AUTO_LOOPS; i++) {
                 loop(container);
             }
-            assertTrue(auto.isScheduled(), "the timed auto should still be running after 1.2 s");
+            assertTrue(
+                    auto.isScheduled(),
+                    "the timed auto should still be running after " + AUTO_LOOPS * LOOP_SECONDS + " s");
+            for (int i = 0; i < PAST_TIMEOUT_LOOPS; i++) {
+                loop(container);
+            }
+            assertFalse(
+                    auto.isScheduled(),
+                    "the timed auto should have ended at its " + TestAutos.TIMED_SECONDS + " s timeout");
 
             DriverStationSim.setEnabled(false);
             DriverStationSim.notifyNewData();
@@ -128,6 +150,7 @@ class RobotSimTest {
         } finally {
             CommandScheduler.getInstance().cancelAll();
             Logger.end();
+            SimHooks.resumeTiming();
         }
     }
 }
