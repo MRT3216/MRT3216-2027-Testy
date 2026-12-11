@@ -8,12 +8,16 @@ To use one, set `VisionConstants.PRACTICE_TAG_MAP` to its file name, on a practi
 Keep it blank on main.
 
 Safety: if the robot connects to a real field (FMS attached) while a practice map is loaded,
-vision stops correcting the pose and the X-button drive-to-tag is disabled until the code restarts
-(also when the practice map failed to load, since the coprocessors may still hold it),
-and a high alert asks you to clear the
-setting and redeploy. A file
-that is missing or broken falls back to the official map with a high alert. The loaded map is logged
-under `Vision/TagMap/Name`.
+vision stops correcting the pose and the X-button drive-to-tag is disabled until the code restarts,
+with a high alert. A practice map that is set but missing, broken or not a plain `.json` file name
+in this folder falls back to the official map and turns both off at once, on or off the field, since
+the coprocessors may still hold the practice layout. The loaded map is logged under
+`Vision/TagMap/Name`.
+
+Going back to the official field: first upload the official layout to every PhotonVision
+coprocessor (and the official `.fmap` to the Limelight) and check each one's AprilTag Field Layout
+card, then clear `PRACTICE_TAG_MAP` and redeploy. Clearing the setting alone turns vision back on
+while a coprocessor may still compute poses from the practice layout.
 
 Writing a map:
 

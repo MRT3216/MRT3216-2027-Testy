@@ -124,6 +124,22 @@ class TagMapInterlockTest {
     }
 
     @Test
+    void failedPracticeMapBlocksBothPathsOffTheFieldToo() {
+        TagMap failed =
+                TagMap.load(
+                        "does-not-exist.json",
+                        Path.of("src/main/deploy"),
+                        VisionConstants.FIELD,
+                        "official");
+        TagMapInterlock interlock = new TagMapInterlock(failed, () -> false);
+        FakeDrive drive = new FakeDrive();
+        TagMap.gate(drive, interlock::blocked)
+                .addVisionMeasurement(new Pose2d(), 1.0, VecBuilder.fill(0.1, 0.1, 1.0));
+        assertTrue(drive.timestamps.isEmpty());
+        assertTrue(interlock.fieldForDriving().isEmpty());
+    }
+
+    @Test
     void officialMapIsNeverBlocked() {
         AtomicBoolean fms = new AtomicBoolean(true);
         TagMapInterlock interlock = new TagMapInterlock(OFFICIAL, fms::get);

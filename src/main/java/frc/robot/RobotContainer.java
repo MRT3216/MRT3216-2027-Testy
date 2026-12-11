@@ -62,7 +62,9 @@ public class RobotContainer implements RobotBody {
     private final Alert practiceMapOnFieldAlert =
             new Alert(
                     "Vision/TagMap/PracticeMapOnField",
-                    "Practice tag map loaded on a real field: vision and drive-to-tag are OFF. Clear"
+                    "Practice tag map on a real field (or failed to load): vision and drive-to-tag"
+                            + " are OFF until restart. Upload and check the official layout on every"
+                            + " PhotonVision coprocessor (and Limelight), then clear"
                             + " VisionConstants.PRACTICE_TAG_MAP and redeploy.",
                     Alert.Level.HIGH);
 
@@ -102,8 +104,7 @@ public class RobotContainer implements RobotBody {
         practiceMapLoadFailedAlert =
                 new Alert(
                         "Vision/TagMap/LoadFailed",
-                        "Practice tag map not loaded, using the official map (still blocked on a real"
-                                + " field): "
+                        "Practice tag map not loaded; vision and drive-to-tag are OFF: "
                                 + tagMap.loadError().orElse(""),
                         Alert.Level.HIGH);
         practiceMapLoadFailedAlert.set(tagMap.loadError().isPresent());

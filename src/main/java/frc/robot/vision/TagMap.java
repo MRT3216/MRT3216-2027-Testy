@@ -6,6 +6,7 @@ package frc.robot.vision;
 import java.nio.file.Path;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
+import java.util.regex.Pattern;
 import org.mrt3216.lib.vision.VisionConsumer;
 import org.wpilib.fields.Field;
 import org.wpilib.math.geometry.Pose2d;
@@ -34,6 +35,9 @@ public record TagMap(Field field, String name, boolean practice, Optional<String
     /** Deploy subfolder that holds practice maps. */
     public static final String FOLDER = "apriltags";
 
+    /** A plain file name in {@link #FOLDER}: no folders, no "..", ends in .json. */
+    private static final Pattern FILE_NAME = Pattern.compile("[A-Za-z0-9_-][A-Za-z0-9._-]*\\.json");
+
     /**
      * Picks the map for this run.
      *
@@ -46,6 +50,12 @@ public record TagMap(Field field, String name, boolean practice, Optional<String
             String practiceFile, Path deployDir, Field official, String officialName) {
         if (practiceFile == null || practiceFile.isBlank()) {
             return new TagMap(official, officialName, false, Optional.empty());
+        }
+        if (!FILE_NAME.matcher(practiceFile).matches() || practiceFile.contains("..")) {
+            return fallback(
+                    official,
+                    officialName,
+                    "\"" + practiceFile + "\" is not a plain .json file name in deploy/" + FOLDER);
         }
         try {
             // Inside the try: a bad file name (InvalidPathException) also falls back.
@@ -77,9 +87,14 @@ public record TagMap(Field field, String name, boolean practice, Optional<String
         return practice || loadError.isPresent();
     }
 
-    /** True when vision poses must not reach the drive: a practice map asked for on a real field. */
+    /**
+     * True when vision poses must not reach the drive (and drive-to-tag must not run): a practice
+     * map on a real field, or a practice map that failed to load, anywhere. A failed load leaves the
+     * code on the official layout while the cameras may report positions from the practice one, so
+     * neither can be trusted until the setting is fixed.
+     */
     public boolean fusionBlocked(boolean fmsAttached) {
-        return practiceConfigured() && fmsAttached;
+        return loadError.isPresent() || (practice && fmsAttached);
     }
 
     /**

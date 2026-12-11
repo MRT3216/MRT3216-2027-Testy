@@ -67,11 +67,28 @@ class TagMapTest {
     }
 
     @Test
-    void failedPracticeMapStillBlocksVisionOnARealField() {
-        // The coprocessors may still hold the practice layout even though the code fell back.
+    void pathsOutsideTheFolderFallBack() {
+        for (String name :
+                List.of(
+                        "../2026-rebuilt-welded.json",
+                        "/etc/layout.json",
+                        "sub/practice.json",
+                        "sub\\practice.json",
+                        "practice..json",
+                        "practice.txt")) {
+            TagMap map = TagMap.load(name, DEPLOY, OFFICIAL, "official");
+            assertSame(OFFICIAL, map.field(), name);
+            assertTrue(map.loadError().isPresent(), name);
+        }
+    }
+
+    @Test
+    void failedPracticeMapBlocksVisionEverywhere() {
+        // The code fell back to the official layout, but the coprocessors may still hold the
+        // practice one, so nothing from vision can be trusted on or off the field.
         TagMap map = TagMap.load("does-not-exist.json", DEPLOY, OFFICIAL, "official");
         assertTrue(map.practiceConfigured());
-        assertFalse(map.fusionBlocked(false));
+        assertTrue(map.fusionBlocked(false));
         assertTrue(map.fusionBlocked(true));
     }
 
@@ -126,6 +143,16 @@ class TagMapTest {
                     public double yawRateRadPerSec() {
                         return 1.5;
                     }
+
+                    @Override
+                    public Optional<Rotation2d> headingAt(double timestampSeconds) {
+                        return Optional.of(Rotation2d.fromDegrees(timestampSeconds * 10.0));
+                    }
+
+                    @Override
+                    public double maxAbsYawRateBetween(double startSeconds, double endSeconds) {
+                        return endSeconds - startSeconds;
+                    }
                 };
         AtomicBoolean blocked = new AtomicBoolean(false);
         VisionConsumer gated = TagMap.gate(drive, blocked::get);
@@ -142,5 +169,7 @@ class TagMapTest {
         blocked.set(true);
         assertEquals(30.0, gated.getRotation().getDegrees(), 1e-9);
         assertEquals(1.5, gated.yawRateRadPerSec(), 1e-9);
+        assertEquals(42.0, gated.headingAt(4.2).orElseThrow().getDegrees(), 1e-9);
+        assertEquals(0.75, gated.maxAbsYawRateBetween(1.25, 2.0), 1e-9);
     }
 }
