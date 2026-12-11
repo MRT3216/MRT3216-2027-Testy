@@ -7,7 +7,9 @@ a snapshot of it from Dec 10, 2026. When the plan changes, update both.
 Testy's first sessions on the 2027 code run in eight phases, in order, and each phase must pass
 before the next starts. The plan is written for MRT3216-2027-Testy main as of Dec 10, 2026, using
 MRT3216-Lib on WPILib 2027 alpha 7. Phase 0 and the CONFIRM values follow the checklist in issue
-#28. Before the first practice, run the code in simulation once (WPILib: Simulate Robot Code) so
+#28. Print the [first-day checklist](first-day-checklist.md) and take it to the robot: it is the
+one-to-two page form of #28 and phases 0 to 3, with the file and line of every value and a space to
+write what you measured. Before the first practice, run the code in simulation once (WPILib: Simulate Robot Code) so
 everyone knows where the AdvantageScope keys are. It fits one build-season week of practices: 2 h,
 5 h and 6 h (see the session schedule near the end).
 
@@ -51,9 +53,11 @@ memory.
 | Robot mass | `DriveConstants.ROBOT_MASS_KG` | 74.088 kg (template) | Weigh the robot with battery and bumpers: weigh a person, then the person holding the robot, subtract. |
 | Moment of inertia | `DriveConstants.ROBOT_MOI` | 6.883 kg·m² (template) | Estimate: mass × (length² + width²) / 12, using the frame with bumpers. Good enough for PathPlanner to start. |
 | Camera names | `VisionConstants.PHOTON_CAMERAS` | `Center_Cam`, `Back_Cam` | Must match the PhotonVision UI names exactly, letter for letter. Add a line per camera for 3 or 4 cameras. |
-| Camera mounts | `VisionConstants.PHOTON_CAMERAS` | Center_Cam = 2025 mount; Back_Cam = placeholder | Take from CAD, then measure by hand as a cross-check. Verified with the robot in phase 6. |
+| Camera mounts | `VisionConstants.PHOTON_CAMERAS` | Center_Cam = 2025 mount, pitched 5° nose down; Back_Cam = placeholder | Take from CAD, then measure by hand as a cross-check. Check the Center_Cam pitch is intended. Verified with the robot in phase 6. |
 | Limelight | `VisionConstants.LIMELIGHT_ENABLED`, `LIMELIGHT` | Off; mount is a placeholder | Leave off until phase 6. Set the mount here, not in the Limelight UI. |
 | Field layout | `VisionConstants.FIELD_TYPE` | 2026 Rebuilt, welded | Match the tags you will test against. Switch to the 2027 field once WPILib publishes it. |
+| Practice tag map | `VisionConstants.PRACTICE_TAG_MAP` | Blank (official layout) | Keep blank on main. For tags at your own measured spots, set it on a practice branch only (see `src/main/deploy/apriltags/README.md`). |
+| Controller serial | `Constants.EXPECTED_SERIAL` | Blank (low alert) | Copied from the first log in phase 1. |
 
 Also update `src/main/deploy/pathplanner/settings.json` with the same mass, MOI and module
 positions, and measure the bumper size (0.84 m square is a guess there). It only feeds the

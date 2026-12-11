@@ -1,0 +1,88 @@
+# Testy first SystemCore day: printable checklist
+
+Print this and keep it at the robot. It is the short form of issue #28 and of phases 0 to 3 of the
+[first-day test plan](first-day-test-plan.md), which has the full steps and pass criteria. Read the
+Lib's [SystemCore notes](https://github.com/MRT3216/MRT3216-Lib/blob/main/docs/systemcore-notes.md)
+before you start. Agents never deploy: people deploy at the robot.
+
+Date: ______________ Git SHA deployed: ______________ Laptop driver: ______________ Writer: ______________
+
+## 1. Robot off, on blocks
+
+- [ ] Battery 12.5 V or more on the tester, leads tight (tug test). Two charged spares ready.
+- [ ] Main breaker, PDH and motor breakers seated; no exposed copper.
+- [ ] CAN: one chain from the CANivore through every device to a terminator; every connector wiggled.
+- [ ] Pigeon 2 flat and rigid near the robot center, arrow pointing robot forward.
+- [ ] Each module: steer turns freely by hand, no wobble, bolts tight, CANcoder magnet seated.
+- [ ] SystemCore mounted on metal (it runs hot on wood). Analog sensors are 3.3 V safe.
+- [ ] Cameras bolted rigid, lenses clean, cables strain-relieved; Orange Pis on a regulated supply.
+- [ ] All four wheels off the ground. One person owns the disable (Enter; space bar = e-stop).
+
+## 2. Values to confirm (issue #28)
+
+Measure each value, write it in the last column, then change it in code and commit. Line numbers
+are for main on Dec 11, 2026; search for the name if they have moved.
+
+| ✓ | What | Where in code | In code now | Measured / confirmed |
+| --- | --- | --- | --- | --- |
+| [ ] | Drive and steer motor type | `DriveConstants.java:22-24` | Kraken X60 FOC | |
+| [ ] | Robot mass, with battery and bumpers (kg) | `DriveConstants.java:30` and `pathplanner/settings.json:16` | 74.088 | |
+| [ ] | Moment of inertia (kg·m²): mass × (L² + W²) / 12 | `DriveConstants.java:33` and `settings.json:17` | 6.883 | |
+| [ ] | Bumper size, length × width (m) | `settings.json:2-3` | 0.84 × 0.84 | |
+| [ ] | Module positions, half of wheel-center spacing (in) | `TunerConstants.java:143-177` | ±10.75 | |
+| [ ] | Drive / steer gear ratio, wheel size | `TunerConstants.java:90-92` | 6.746 / 12.8, 2 in | |
+| [ ] | CAN bus name, CAN FD | `TunerConstants.java:79`, `DriveConstants.java:42` | `Drivetrain`, FD on | |
+| [ ] | Pigeon 2 CAN ID | `TunerConstants.java:97` | 14 | |
+| [ ] | Camera names, exactly as in the PhotonVision UI | `VisionConstants.java:65-80` | `Center_Cam`, `Back_Cam` | |
+| [ ] | Center_Cam mount; pitch is +5° (nose down): intended? | `VisionConstants.java:68-74` | 2025 mount | |
+| [ ] | Back_Cam mount (placeholder) | `VisionConstants.java:76-80` | −10 in x, 12 in z, −15° pitch | |
+| [ ] | Field layout matches the tags you test against | `VisionConstants.java:30` | 2026 Rebuilt, welded | |
+| [ ] | Practice tag map stays blank on main | `VisionConstants.java:42` | `""` | |
+| [ ] | Controller serial (`RobotSerial` in the log metadata) | `Constants.java:30` | `""` (low alert) | |
+
+If the swerve ever moves off the CANivore onto a SystemCore CAN port: CAN FD off and
+`ODOMETRY_FREQUENCY_HZ` (`DriveConstants.java:39`) to 100.
+
+## 3. First deploy (robot disabled, on blocks)
+
+- [ ] SystemCore image version (alpha 7 needs image 14; write it down **before** reimaging): ________
+- [ ] `./gradlew build` passes, then WPILib: Deploy; console shows `Robot program starting`.
+- [ ] Driver Station: communications, code and joystick all green; voltage close to the tester.
+- [ ] AdvantageScope metadata: `GitSHA` matches and `GitDirty` says `All changes committed`.
+- [ ] Serial copied from `RobotSerial` into `EXPECTED_SERIAL` and committed.
+- [ ] Loop time `RealOutputs/LoggedRobot/FullCycleMS` average under 20 ms: ______ ms
+- [ ] Runs 5 minutes disabled with no crash; the `.wpilog` downloads and opens.
+- [ ] Phoenix `.hoot` files next to the `.wpilog`? Yes / No. Keep them? ________ (note on #28)
+
+## 4. CAN devices (Phoenix Tuner X, `Drivetrain` CANivore)
+
+- [ ] 13 devices: 8 TalonFX, 4 CANcoder, 1 Pigeon 2, all on one Phoenix 6 firmware: ________
+- [ ] Blink confirms each corner (fix wrong IDs in Tuner X, not in code):
+
+| Corner | Log key | Drive | Steer | CANcoder | ✓ |
+| --- | --- | --- | --- | --- | --- |
+| Front left | `Drive/Module0` | 3 | 1 | 2 | [ ] |
+| Front right | `Drive/Module1` | 6 | 4 | 5 | [ ] |
+| Back left | `Drive/Module2` | 9 | 7 | 8 | [ ] |
+| Back right | `Drive/Module3` | 12 | 10 | 11 | [ ] |
+
+- [ ] Every `connected` input true for 5 minutes; no "disconnected" alerts. CANivore use: ____ % (under 70)
+
+## 5. Wheels and gyro (on blocks)
+
+- [ ] Encoder offsets (rotations, `TunerConstants.java:139/150/161/172`). Copy only these four from
+  the Tuner X generator. FL ______ FR ______ BL ______ BR ______
+- [ ] Wheels straight: every `turnPosition` reads 0° ± 2°.
+- [ ] Stick forward, left and twist left: every wheel points and rolls the right way.
+- [ ] Steer-to-drive coupling: steer each module two turns in Tuner X; `drivePositionRad` moves
+  under 0.5 rad per turn. Right side flat too? Yes / No (coupling 3.57, `TunerConstants.java:88`)
+- [ ] Gyro: a quarter turn counter-clockwise raises `Drive/Gyro/yawPosition` by 90° ± 2°.
+- [ ] Y resets heading to 0° facing away from the driver station.
+
+## 6. Later in the week (phase 4)
+
+- [ ] Slip current, pushing into a wall (A), replaces 120 at `TunerConstants.java:60`: ______
+- [ ] Drive kS / kV, wheel radius, top speed: in the plan's results log.
+
+When the sheet is filled in, post a photo of it on issue #28. Claude then writes one constants PR
+with the confirmed values.

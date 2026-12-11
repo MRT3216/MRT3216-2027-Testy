@@ -75,7 +75,8 @@ alert says why; `Vision/TagMap/Name` logs which map is in use.
 ## Before the first drive: confirm these
 
 The step-by-step first-day procedure, with pass/fail checks for each phase, is in
-[docs/first-day-test-plan.md](docs/first-day-test-plan.md).
+[docs/first-day-test-plan.md](docs/first-day-test-plan.md). Print
+[docs/first-day-checklist.md](docs/first-day-checklist.md) to take to the robot.
 
 These were carried over from the 2025 Testy code or are placeholders:
 
