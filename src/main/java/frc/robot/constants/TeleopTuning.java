@@ -5,9 +5,25 @@ package frc.robot.constants;
 
 import org.mrt3216.lib.auto.DriveToPose;
 
-/** Testy's starting limits for the X-button drive to an AprilTag. */
+/** Testy's starting limits for normal teleop turning and the X-button tag approach. */
 public final class TeleopTuning {
     private TeleopTuning() {}
+
+    private static final double TURN_RATE_FRACTION = 0.50;
+
+    /**
+     * Compresses the rotation stick above its deadband so Lib requests half the original turn rate.
+     * Lib applies the deadband and then squares the result, so scale the distance from the deadband
+     * by the square root to keep the same response curve and deadband.
+     */
+    public static double scaleTurnStick(double stick, double deadband) {
+        double magnitude = Math.abs(stick);
+        if (magnitude <= deadband) {
+            return stick;
+        }
+        double scaled = deadband + (magnitude - deadband) * Math.sqrt(TURN_RATE_FRACTION);
+        return Math.copySign(scaled, stick);
+    }
 
     /** The X button drives to this distance in front of the chosen tag. */
     public static final double TAG_APPROACH_DISTANCE_METERS = 1.0;

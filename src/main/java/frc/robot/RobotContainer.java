@@ -188,7 +188,7 @@ public class RobotContainer implements RobotBody {
                         DriveConstants.TELEOP,
                         () -> -driver.getLeftY(),
                         () -> -driver.getLeftX(),
-                        () -> -driver.getRightX()));
+                        () -> TeleopTuning.scaleTurnStick(-driver.getRightX(), DriveConstants.TELEOP.deadband())));
 
         // A (hold): keep driving, but hold the heading snapped to the nearest 45 degrees.
         driver.a()
