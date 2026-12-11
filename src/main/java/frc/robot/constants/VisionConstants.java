@@ -29,7 +29,17 @@ public final class VisionConstants {
      */
     public static final Fields FIELD_TYPE = Fields.FRC_2026_REBUILT_WELDED;
 
+    /** The official layout for {@link #FIELD_TYPE}. */
     public static final Field FIELD = Field.loadField(FIELD_TYPE);
+
+    /**
+     * Practice-field tag map: a file name under {@code src/main/deploy/apriltags/}, for example
+     * {@code "practice-shop.json"}, or blank for the official layout. Keep this blank on main; set it
+     * only on a practice branch. If the robot connects to a real field (FMS attached) while a
+     * practice map is loaded, vision stops correcting the pose and a high alert says why. See the
+     * README there for how to measure and write a practice map.
+     */
+    public static final String PRACTICE_TAG_MAP = "";
 
     /**
      * Tags that may be used for pose this game. Empty allows every tag on the field; for 2027, list

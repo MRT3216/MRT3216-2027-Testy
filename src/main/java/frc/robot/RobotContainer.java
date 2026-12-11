@@ -6,7 +6,9 @@ package frc.robot;
 import frc.robot.auto.TestAutos;
 import frc.robot.constants.DriveConstants;
 import frc.robot.constants.VisionConstants;
+import frc.robot.vision.TagMap;
 import java.util.List;
+import org.littletonrobotics.junction.Logger;
 import org.littletonrobotics.junction.networktables.LoggedNetworkChooser;
 import org.mrt3216.lib.auto.AutoSetup;
 import org.mrt3216.lib.auto.DriveToPose;
@@ -33,10 +35,13 @@ import org.wpilib.command2.Command;
 import org.wpilib.command2.Commands;
 import org.wpilib.command2.button.CommandXboxController;
 import org.wpilib.command2.sysid.SysIdRoutine;
+import org.wpilib.driverstation.RobotState;
 import org.wpilib.fields.FieldTag;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Translation2d;
+import org.wpilib.system.Filesystem;
+import org.wpilib.util.Alert;
 
 /**
  * Builds Testy's subsystems, button bindings and auto chooser.
@@ -48,6 +53,17 @@ import org.wpilib.math.geometry.Translation2d;
 public class RobotContainer implements RobotBody {
     private final SwerveDrive drive;
     private final Vision vision;
+    private final TagMap tagMap;
+    private boolean visionBlocked = false;
+
+    private final Alert practiceMapAlert;
+    private final Alert practiceMapLoadFailedAlert;
+    private final Alert practiceMapOnFieldAlert =
+            new Alert(
+                    "Vision/TagMap/PracticeMapOnField",
+                    "Practice tag map loaded on a real field: vision is OFF. Clear"
+                            + " VisionConstants.PRACTICE_TAG_MAP and redeploy.",
+                    Alert.Level.HIGH);
 
     private final CommandXboxController driver = new CommandXboxController(0);
 
@@ -69,6 +85,25 @@ public class RobotContainer implements RobotBody {
 
     public RobotContainer() {
         SwerveConfig config = DriveConstants.CONFIG;
+        tagMap =
+                TagMap.load(
+                        VisionConstants.PRACTICE_TAG_MAP,
+                        Filesystem.getDeployDirectory().toPath(),
+                        VisionConstants.FIELD,
+                        VisionConstants.FIELD.getName());
+        practiceMapAlert =
+                new Alert(
+                        "Vision/TagMap/Practice",
+                        "Practice tag map " + tagMap.name() + " loaded. Not for events.",
+                        Alert.Level.MEDIUM);
+        practiceMapAlert.set(tagMap.practice());
+        practiceMapLoadFailedAlert =
+                new Alert(
+                        "Vision/TagMap/LoadFailed",
+                        "Practice tag map not loaded, using the official map: "
+                                + tagMap.loadError().orElse(""),
+                        Alert.Level.HIGH);
+        practiceMapLoadFailedAlert.set(tagMap.loadError().isPresent());
         List<CameraConfig> cameras = VisionConstants.allCameras();
         VisionIO[] cameraIOs = new VisionIO[cameras.size()];
 
@@ -104,7 +139,7 @@ public class RobotContainer implements RobotBody {
                             isLimelight(i)
                                     ? new VisionIO() {}
                                     : new VisionIOPhotonVisionSim(
-                                            cameras.get(i), VisionConstants.FIELD, drive::getSimTruePose);
+                                            cameras.get(i), tagMap.field(), drive::getSimTruePose);
                 }
             }
             default -> {
@@ -125,13 +160,15 @@ public class RobotContainer implements RobotBody {
 
         vision =
                 new Vision(
-                        drive,
-                        VisionConstants.FIELD,
+                        TagMap.gate(drive, this::visionBlocked),
+                        tagMap.field(),
                         VisionConstants.ALLOWED_TAGS,
                         VisionConstants.PARAMS,
                         cameras,
                         cameraIOs);
 
+        // Alliance flipping always uses the official field size: paths are drawn on the official
+        // field, even when a practice tag map is loaded.
         AllianceFlipUtil.configure(
                 VisionConstants.FIELD.getFieldLength(),
                 VisionConstants.FIELD.getFieldWidth(),
@@ -244,12 +281,24 @@ public class RobotContainer implements RobotBody {
                                 .ignoringDisable(true));
     }
 
+    /**
+     * True once a practice tag map has been seen on a real field (FMS attached). It stays true
+     * until the code restarts, so a dropped field connection mid-match cannot turn the practice
+     * map back on. Vision's gate calls this for every measurement.
+     */
+    private boolean visionBlocked() {
+        if (tagMap.fusionBlocked(RobotState.isFMSAttached())) {
+            visionBlocked = true;
+        }
+        return visionBlocked;
+    }
+
     /** The point 1 m in front of the AprilTag closest to the robot. */
     private Pose2d poseInFrontOfNearestTag() {
         Translation2d robot = drive.getPose().getTranslation();
         FieldTag nearest = null;
         double nearestDistance = Double.POSITIVE_INFINITY;
-        for (FieldTag tag : VisionConstants.FIELD.getTags()) {
+        for (FieldTag tag : tagMap.field().getTags()) {
             double distance = tag.getPose().toPose2d().getTranslation().getDistance(robot);
             if (distance < nearestDistance) {
                 nearestDistance = distance;
@@ -264,6 +313,11 @@ public class RobotContainer implements RobotBody {
     /** Called every loop from Lib's {@code MrtRobot.robotPeriodic()}, after the scheduler. */
     @Override
     public void periodic() {
+        practiceMapOnFieldAlert.set(visionBlocked());
+        Logger.recordOutput("Vision/TagMap/Name", tagMap.name());
+        Logger.recordOutput("Vision/TagMap/Practice", tagMap.practice());
+        Logger.recordOutput("Vision/TagMap/FusionBlocked", visionBlocked);
+
         if (Constants.currentMode == RobotMode.SIM) {
             drive.setSimSlipFraction(simSlipFraction.get());
         }
