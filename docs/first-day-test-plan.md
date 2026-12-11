@@ -20,6 +20,9 @@ everyone knows where the AdvantageScope keys are. It fits one build-season week 
 - **Change code, then commit.** Every value you change (offsets, gains, mounts, k values) gets
   committed with a short message saying what was measured. A dirty deploy shows as
   `GitDirty: Uncommitted changes` in the log, which makes logs hard to trust later.
+- **SystemCore facts.** Read the Lib's [SystemCore notes](https://github.com/MRT3216/MRT3216-Lib/blob/main/docs/systemcore-notes.md)
+  before the first session: analog is 3.3 V, the four USB ports share one bus, the built-in IMU
+  drifts (heading comes from the Pigeon 2), and a CANivore link drop can zero every drive reading.
 - **Safety.** Robot on blocks for phases 1 to 3. One person holds the disable (Enter on the Driver
   Station, or the space bar for e-stop) whenever the robot is enabled. Clear the area before
   enabling on the floor.
