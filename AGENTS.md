@@ -21,8 +21,10 @@ this repo's settings are in `agent-workflow.json`. Project specifics:
   here; the build refuses mismatched versions.
 - Robot-specific values (CAN IDs, offsets, gear ratios, camera mounts, bindings, autos) stay here,
   never in the lib.
-- Reviews: docs-only PRs get none. A code PR runs `npm run review` before pushing (cloud threads
-  write "Review: pending (run locally)"). Add `--high-risk` for drive control, motor output and
+- Reviews: docs-only PRs get none. Other PRs follow the shared block: the dispatch PC posts the
+  `agent-workflow/review` check and a cloud thread waits for it instead of reviewing its own work
+  (`npm run review` is for a local session before pushing). Label a PR `high-risk` (or put
+  `Tier: high-risk` in its body) for drive control, motor output and
   current limits, and odometry or vision pose fusion.
 - Never deploy to the robot (`./gradlew deploy`, WPILib: Deploy) or push an `event*` branch:
   people do that at the robot.
