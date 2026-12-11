@@ -66,6 +66,12 @@ difference. Accept CAD when it is under 1 cm and 1 degree; otherwise find the ca
 The full tuning procedure (calibration, mount check, measuring the trust values, latency check) is
 in the 2027 vision review doc.
 
+**Practice tag maps.** On our own practice field, set `VisionConstants.PRACTICE_TAG_MAP` to a map
+file in `src/main/deploy/apriltags/` (see the README there), on a practice branch only. If the robot
+connects to a real field while a practice map is loaded, vision stops correcting the pose, drive-to-tag
+is disabled, and a high
+alert says why; `Vision/TagMap/Name` logs which map is in use.
+
 ## Before the first drive: confirm these
 
 The step-by-step first-day procedure, with pass/fail checks for each phase, is in
