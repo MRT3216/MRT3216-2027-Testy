@@ -14,8 +14,14 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.mrt3216.lib.vision.VisionConsumer;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.CommandScheduler;
+import org.wpilib.command2.Commands;
+import org.wpilib.command2.button.Trigger;
+import org.wpilib.hardware.hal.HAL;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.linalg.Matrix;
@@ -78,6 +84,43 @@ class TagMapInterlockTest {
         assertTrue(interlock.fieldForDriving().isEmpty());
 
         assertEquals(List.of(1.0), drive.timestamps);
+    }
+
+    @AfterEach
+    void clearScheduler() {
+        CommandScheduler.getInstance().cancelAll();
+        CommandScheduler.getInstance().getActiveButtonLoop().clear();
+    }
+
+    @Test
+    void heldDriveToTagIsCancelledWhenTheFieldConnects() {
+        assertTrue(HAL.initialize());
+        CommandScheduler scheduler = CommandScheduler.getInstance();
+        AtomicBoolean fms = new AtomicBoolean(false);
+        AtomicBoolean xHeld = new AtomicBoolean(false);
+        TagMapInterlock interlock = new TagMapInterlock(PRACTICE, fms::get);
+        // Stands in for DriveToPose, bound the same way RobotContainer binds the X button.
+        Command driveToTag = Commands.idle().ignoringDisable(true);
+        interlock.guard(new Trigger(xHeld::get)).whileTrue(driveToTag);
+
+        scheduler.run();
+        xHeld.set(true);
+        scheduler.run();
+        assertTrue(driveToTag.isScheduled(), "X held on the practice field drives to the tag");
+
+        fms.set(true);
+        scheduler.run();
+        assertFalse(driveToTag.isScheduled(), "cancelled while X is still held");
+
+        fms.set(false);
+        scheduler.run();
+        assertFalse(driveToTag.isScheduled(), "stays off after the field connection drops");
+
+        xHeld.set(false);
+        scheduler.run();
+        xHeld.set(true);
+        scheduler.run();
+        assertFalse(driveToTag.isScheduled(), "a fresh press cannot start it again");
     }
 
     @Test

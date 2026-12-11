@@ -8,7 +8,8 @@ To use one, set `VisionConstants.PRACTICE_TAG_MAP` to its file name, on a practi
 Keep it blank on main.
 
 Safety: if the robot connects to a real field (FMS attached) while a practice map is loaded,
-vision stops correcting the pose and the X-button drive-to-tag is disabled until the code restarts,
+vision stops correcting the pose and the X-button drive-to-tag is disabled until the code restarts
+(also when the practice map failed to load, since the coprocessors may still hold it),
 and a high alert asks you to clear the
 setting and redeploy. A file
 that is missing or broken falls back to the official map with a high alert. The loaded map is logged

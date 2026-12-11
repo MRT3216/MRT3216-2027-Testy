@@ -102,7 +102,8 @@ public class RobotContainer implements RobotBody {
         practiceMapLoadFailedAlert =
                 new Alert(
                         "Vision/TagMap/LoadFailed",
-                        "Practice tag map not loaded, using the official map: "
+                        "Practice tag map not loaded, using the official map (still blocked on a real"
+                                + " field): "
                                 + tagMap.loadError().orElse(""),
                         Alert.Level.HIGH);
         practiceMapLoadFailedAlert.set(tagMap.loadError().isPresent());
@@ -252,7 +253,7 @@ public class RobotContainer implements RobotBody {
         // X (hold): drive to 1 m in front of the closest AprilTag. Good for checking vision
         // accuracy: the robot should stop square to the tag at the same spot every time.
         // Disabled (and cancelled if running) once a practice tag map is seen on a real field.
-        driver.x().and(() -> !tagMapInterlock.blocked()).whileTrue(new DriveToPose(drive, this::poseInFrontOfNearestTag, DriveToPose.Config.defaults(), false));
+        tagMapInterlock.guard(driver.x()).whileTrue(new DriveToPose(drive, this::poseInFrontOfNearestTag, DriveToPose.Config.defaults(), false));
 
         // View (in Utility mode, robot at a measured pose facing a tag): check a camera's CAD
         // mount. Set the pose, tag and camera under /Tuning/TransformCheck first; results are

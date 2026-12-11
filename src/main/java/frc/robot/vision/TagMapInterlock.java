@@ -5,11 +5,13 @@ package frc.robot.vision;
 
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
+import org.wpilib.command2.button.Trigger;
 import org.wpilib.fields.Field;
 
 /**
  * Keeps a practice tag map from steering the robot on a real field. It trips the first time the
- * robot is connected to a field (FMS attached) while a practice map is loaded, and stays tripped
+ * robot is connected to a field (FMS attached) while a practice map is set (even one that failed
+ * to load, see {@link TagMap#practiceConfigured}), and stays tripped
  * until the code restarts, so a dropped field connection mid-match cannot turn the practice map
  * back on. While tripped, vision poses are dropped ({@link TagMap#gate}) and commands that drive to
  * a tag from the map are disabled.
@@ -30,6 +32,14 @@ public final class TagMapInterlock {
             tripped = true;
         }
         return tripped;
+    }
+
+    /**
+     * The button, but false once tripped: a {@code whileTrue} command bound to it is cancelled when
+     * the interlock trips, even while the button is held, and cannot start again.
+     */
+    public Trigger guard(Trigger button) {
+        return button.and(() -> !blocked());
     }
 
     /**

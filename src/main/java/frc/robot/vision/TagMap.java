@@ -47,8 +47,9 @@ public record TagMap(Field field, String name, boolean practice, Optional<String
         if (practiceFile == null || practiceFile.isBlank()) {
             return new TagMap(official, officialName, false, Optional.empty());
         }
-        Path file = deployDir.resolve(FOLDER).resolve(practiceFile);
         try {
+            // Inside the try: a bad file name (InvalidPathException) also falls back.
+            Path file = deployDir.resolve(FOLDER).resolve(practiceFile);
             Field field = Field.loadFromFile(file);
             if (!field.hasTags() || field.getTags().isEmpty()) {
                 return fallback(official, officialName, practiceFile + " has no tags");
@@ -67,9 +68,18 @@ public record TagMap(Field field, String name, boolean practice, Optional<String
         return new TagMap(official, officialName, false, Optional.of(reason));
     }
 
-    /** True when vision poses must not reach the drive: a practice map on a real field. */
+    /**
+     * True when a practice map was asked for, whether or not it loaded. When it failed to load the
+     * robot code falls back to the official map, but the coprocessors may still hold the practice
+     * layout, so it is treated as practice all the same.
+     */
+    public boolean practiceConfigured() {
+        return practice || loadError.isPresent();
+    }
+
+    /** True when vision poses must not reach the drive: a practice map asked for on a real field. */
     public boolean fusionBlocked(boolean fmsAttached) {
-        return practice && fmsAttached;
+        return practiceConfigured() && fmsAttached;
     }
 
     /**

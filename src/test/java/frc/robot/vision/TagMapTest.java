@@ -60,6 +60,22 @@ class TagMapTest {
     }
 
     @Test
+    void invalidFileNameFallsBackToTheOfficialMap() {
+        TagMap map = TagMap.load("bad\u0000name.json", DEPLOY, OFFICIAL, "official");
+        assertSame(OFFICIAL, map.field());
+        assertTrue(map.loadError().isPresent());
+    }
+
+    @Test
+    void failedPracticeMapStillBlocksVisionOnARealField() {
+        // The coprocessors may still hold the practice layout even though the code fell back.
+        TagMap map = TagMap.load("does-not-exist.json", DEPLOY, OFFICIAL, "official");
+        assertTrue(map.practiceConfigured());
+        assertFalse(map.fusionBlocked(false));
+        assertTrue(map.fusionBlocked(true));
+    }
+
+    @Test
     void brokenFileFallsBackToTheOfficialMap(@TempDir Path deploy) throws IOException {
         Files.createDirectories(deploy.resolve(TagMap.FOLDER));
         Files.writeString(deploy.resolve(TagMap.FOLDER).resolve("broken.json"), "{ not json");
