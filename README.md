@@ -68,7 +68,8 @@ in the 2027 vision review doc.
 
 **Practice tag maps.** On our own practice field, set `VisionConstants.PRACTICE_TAG_MAP` to a map
 file in `src/main/deploy/apriltags/` (see the README there), on a practice branch only. If the robot
-connects to a real field while a practice map is loaded, vision stops correcting the pose and a high
+connects to a real field while a practice map is loaded, vision stops correcting the pose, drive-to-tag
+is disabled, and a high
 alert says why; `Vision/TagMap/Name` logs which map is in use.
 
 ## Before the first drive: confirm these

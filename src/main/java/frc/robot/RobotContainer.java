@@ -7,6 +7,7 @@ import frc.robot.auto.TestAutos;
 import frc.robot.constants.DriveConstants;
 import frc.robot.constants.VisionConstants;
 import frc.robot.vision.TagMap;
+import frc.robot.vision.TagMapInterlock;
 import java.util.List;
 import org.littletonrobotics.junction.Logger;
 import org.littletonrobotics.junction.networktables.LoggedNetworkChooser;
@@ -54,14 +55,14 @@ public class RobotContainer implements RobotBody {
     private final SwerveDrive drive;
     private final Vision vision;
     private final TagMap tagMap;
-    private boolean visionBlocked = false;
+    private final TagMapInterlock tagMapInterlock;
 
     private final Alert practiceMapAlert;
     private final Alert practiceMapLoadFailedAlert;
     private final Alert practiceMapOnFieldAlert =
             new Alert(
                     "Vision/TagMap/PracticeMapOnField",
-                    "Practice tag map loaded on a real field: vision is OFF. Clear"
+                    "Practice tag map loaded on a real field: vision and drive-to-tag are OFF. Clear"
                             + " VisionConstants.PRACTICE_TAG_MAP and redeploy.",
                     Alert.Level.HIGH);
 
@@ -91,6 +92,7 @@ public class RobotContainer implements RobotBody {
                         Filesystem.getDeployDirectory().toPath(),
                         VisionConstants.FIELD,
                         VisionConstants.FIELD.getName());
+        tagMapInterlock = new TagMapInterlock(tagMap, RobotState::isFMSAttached);
         practiceMapAlert =
                 new Alert(
                         "Vision/TagMap/Practice",
@@ -160,7 +162,7 @@ public class RobotContainer implements RobotBody {
 
         vision =
                 new Vision(
-                        TagMap.gate(drive, this::visionBlocked),
+                        TagMap.gate(drive, tagMapInterlock::blocked),
                         tagMap.field(),
                         VisionConstants.ALLOWED_TAGS,
                         VisionConstants.PARAMS,
@@ -249,7 +251,8 @@ public class RobotContainer implements RobotBody {
 
         // X (hold): drive to 1 m in front of the closest AprilTag. Good for checking vision
         // accuracy: the robot should stop square to the tag at the same spot every time.
-        driver.x().whileTrue(new DriveToPose(drive, this::poseInFrontOfNearestTag, DriveToPose.Config.defaults(), false));
+        // Disabled (and cancelled if running) once a practice tag map is seen on a real field.
+        driver.x().and(() -> !tagMapInterlock.blocked()).whileTrue(new DriveToPose(drive, this::poseInFrontOfNearestTag, DriveToPose.Config.defaults(), false));
 
         // View (in Utility mode, robot at a measured pose facing a tag): check a camera's CAD
         // mount. Set the pose, tag and camera under /Tuning/TransformCheck first; results are
@@ -282,23 +285,18 @@ public class RobotContainer implements RobotBody {
     }
 
     /**
-     * True once a practice tag map has been seen on a real field (FMS attached). It stays true
-     * until the code restarts, so a dropped field connection mid-match cannot turn the practice
-     * map back on. Vision's gate calls this for every measurement.
+     * The point 1 m in front of the AprilTag closest to the robot. Once the tag map interlock has
+     * tripped, the robot's own pose, so the command holds still.
      */
-    private boolean visionBlocked() {
-        if (tagMap.fusionBlocked(RobotState.isFMSAttached())) {
-            visionBlocked = true;
-        }
-        return visionBlocked;
-    }
-
-    /** The point 1 m in front of the AprilTag closest to the robot. */
     private Pose2d poseInFrontOfNearestTag() {
+        var field = tagMapInterlock.fieldForDriving();
+        if (field.isEmpty()) {
+            return drive.getPose();
+        }
         Translation2d robot = drive.getPose().getTranslation();
         FieldTag nearest = null;
         double nearestDistance = Double.POSITIVE_INFINITY;
-        for (FieldTag tag : tagMap.field().getTags()) {
+        for (FieldTag tag : field.get().getTags()) {
             double distance = tag.getPose().toPose2d().getTranslation().getDistance(robot);
             if (distance < nearestDistance) {
                 nearestDistance = distance;
@@ -313,10 +311,11 @@ public class RobotContainer implements RobotBody {
     /** Called every loop from Lib's {@code MrtRobot.robotPeriodic()}, after the scheduler. */
     @Override
     public void periodic() {
-        practiceMapOnFieldAlert.set(visionBlocked());
+        boolean blocked = tagMapInterlock.blocked();
+        practiceMapOnFieldAlert.set(blocked);
         Logger.recordOutput("Vision/TagMap/Name", tagMap.name());
         Logger.recordOutput("Vision/TagMap/Practice", tagMap.practice());
-        Logger.recordOutput("Vision/TagMap/FusionBlocked", visionBlocked);
+        Logger.recordOutput("Vision/TagMap/FusionBlocked", blocked);
 
         if (Constants.currentMode == RobotMode.SIM) {
             drive.setSimSlipFraction(simSlipFraction.get());
