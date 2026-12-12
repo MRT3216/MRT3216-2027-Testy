@@ -42,7 +42,7 @@ The full submodule cheat sheet (pulling, updating the lib, changing lib code) is
 | A (hold) | Hold heading, snapped to the nearest 45 degrees |
 | B (hold) | Lock wheels in an X |
 | X (hold) | Drive to 1 m in front of the nearest AprilTag (vision accuracy check) |
-| Y | Reset heading: robot front faces away from our driver station |
+| Start | Reset heading: robot front faces away from our driver station |
 | View | Camera mount check (see below) |
 
 ## Testing vision
@@ -66,10 +66,17 @@ difference. Accept CAD when it is under 1 cm and 1 degree; otherwise find the ca
 The full tuning procedure (calibration, mount check, measuring the trust values, latency check) is
 in the 2027 vision review doc.
 
+**Practice tag maps.** On our own practice field, set `VisionConstants.PRACTICE_TAG_MAP` to a map
+file in `src/main/deploy/apriltags/` (see the README there), on a practice branch only. If the robot
+connects to a real field while a practice map is loaded, vision stops correcting the pose, drive-to-tag
+is disabled, and a high
+alert says why; `Vision/TagMap/Name` logs which map is in use.
+
 ## Before the first drive: confirm these
 
 The step-by-step first-day procedure, with pass/fail checks for each phase, is in
-[docs/first-day-test-plan.md](docs/first-day-test-plan.md).
+[docs/first-day-test-plan.md](docs/first-day-test-plan.md). Print
+[docs/first-day-checklist.md](docs/first-day-checklist.md) to take to the robot.
 
 These were carried over from the 2025 Testy code or are placeholders:
 

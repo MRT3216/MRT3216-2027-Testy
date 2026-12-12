@@ -7,7 +7,10 @@ import frc.robot.auto.TestAutos;
 import frc.robot.constants.DriveConstants;
 import frc.robot.constants.TeleopTuning;
 import frc.robot.constants.VisionConstants;
+import frc.robot.vision.TagMap;
+import frc.robot.vision.TagMapInterlock;
 import java.util.List;
+import org.littletonrobotics.junction.Logger;
 import org.littletonrobotics.junction.networktables.LoggedNetworkChooser;
 import org.mrt3216.lib.auto.AutoSetup;
 import org.mrt3216.lib.auto.DriveToPose;
@@ -33,8 +36,11 @@ import org.wpilib.command2.Command;
 import org.wpilib.command2.Commands;
 import org.wpilib.command2.button.CommandXboxController;
 import org.wpilib.command2.sysid.SysIdRoutine;
+import org.wpilib.driverstation.RobotState;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.system.Filesystem;
+import org.wpilib.util.Alert;
 
 /**
  * Builds Testy's subsystems, button bindings and auto chooser.
@@ -46,6 +52,19 @@ import org.wpilib.math.geometry.Rotation2d;
 public class RobotContainer implements RobotBody {
     private final SwerveDrive drive;
     private final Vision vision;
+    private final TagMap tagMap;
+    private final TagMapInterlock tagMapInterlock;
+
+    private final Alert practiceMapAlert;
+    private final Alert practiceMapLoadFailedAlert;
+    private final Alert practiceMapOnFieldAlert =
+            new Alert(
+                    "Vision/TagMap/PracticeMapOnField",
+                    "Practice tag map on a real field (or failed to load): vision and drive-to-tag"
+                            + " are OFF until restart. Upload and check the official layout on every"
+                            + " PhotonVision coprocessor (and Limelight), then clear"
+                            + " VisionConstants.PRACTICE_TAG_MAP and redeploy.",
+                    Alert.Level.HIGH);
 
     private final CommandXboxController driver = new CommandXboxController(0);
 
@@ -67,6 +86,26 @@ public class RobotContainer implements RobotBody {
 
     public RobotContainer() {
         SwerveConfig config = DriveConstants.CONFIG;
+        tagMap =
+                TagMap.load(
+                        VisionConstants.PRACTICE_TAG_MAP,
+                        Filesystem.getDeployDirectory().toPath(),
+                        VisionConstants.FIELD,
+                        VisionConstants.FIELD.getName());
+        tagMapInterlock = new TagMapInterlock(tagMap, RobotState::isFMSAttached);
+        practiceMapAlert =
+                new Alert(
+                        "Vision/TagMap/Practice",
+                        "Practice tag map " + tagMap.name() + " loaded. Not for events.",
+                        Alert.Level.MEDIUM);
+        practiceMapAlert.set(tagMap.practice());
+        practiceMapLoadFailedAlert =
+                new Alert(
+                        "Vision/TagMap/LoadFailed",
+                        "Practice tag map not loaded; vision and drive-to-tag are OFF: "
+                                + tagMap.loadError().orElse(""),
+                        Alert.Level.HIGH);
+        practiceMapLoadFailedAlert.set(tagMap.loadError().isPresent());
         List<CameraConfig> cameras = VisionConstants.allCameras();
         VisionIO[] cameraIOs = new VisionIO[cameras.size()];
 
@@ -102,7 +141,7 @@ public class RobotContainer implements RobotBody {
                             isLimelight(i)
                                     ? new VisionIO() {}
                                     : new VisionIOPhotonVisionSim(
-                                            cameras.get(i), VisionConstants.FIELD, drive::getSimTruePose);
+                                            cameras.get(i), tagMap.field(), drive::getSimTruePose);
                 }
             }
             default -> {
@@ -123,13 +162,15 @@ public class RobotContainer implements RobotBody {
 
         vision =
                 new Vision(
-                        drive,
-                        VisionConstants.FIELD,
+                        TagMap.gate(drive, tagMapInterlock::blocked),
+                        tagMap.field(),
                         VisionConstants.ALLOWED_TAGS,
                         VisionConstants.PARAMS,
                         cameras,
                         cameraIOs);
 
+        // Alliance flipping always uses the official field size: paths are drawn on the official
+        // field, even when a practice tag map is loaded.
         AllianceFlipUtil.configure(
                 VisionConstants.FIELD.getFieldLength(),
                 VisionConstants.FIELD.getFieldWidth(),
@@ -210,11 +251,9 @@ public class RobotContainer implements RobotBody {
 
         // X (hold): drive to 1 m in front of the closest AprilTag. Good for checking vision
         // accuracy: the robot should stop square to the tag at the same spot every time.
-        // The tag is chosen once, when the button goes down (not every loop, which flips the target
-        // near the midpoint between two tags), with Testy's lower speed limits, and nothing happens
-        // when no tag is within a few meters.
-        // The deferred proxy only claims the drivetrain when a valid target exists.
-        driver.x().whileTrue(Commands.deferredProxy(this::tagApproachCommand));
+        // Latch the target on press. The proxy only takes the drive when a valid target exists.
+        // The guard also cancels the command if a practice tag map trips the field interlock.
+        tagMapInterlock.guard(driver.x()).whileTrue(Commands.deferredProxy(this::tagApproachCommand));
 
         // View (in Utility mode, robot at a measured pose facing a tag): check a camera's CAD
         // mount. Set the pose, tag and camera under /Tuning/TransformCheck first; results are
@@ -233,8 +272,8 @@ public class RobotContainer implements RobotBody {
                                                                 Rotation2d.fromDegrees(checkRobotDeg.get()))),
                                 java.util.Set.of(vision)));
 
-        // Y: reset the heading so the robot's front faces away from our driver station.
-        driver.y()
+        // Menu (Start): reset the heading so the robot's front faces away from our driver station.
+        driver.menu()
                 .onTrue(
                         Commands.runOnce(
                                         () ->
@@ -247,11 +286,12 @@ public class RobotContainer implements RobotBody {
     }
 
     private Command tagApproachCommand() {
-        return TagApproach.poseInFrontOfNearestTag(
-                        VisionConstants.FIELD,
+        return tagMapInterlock.fieldForDriving()
+                .flatMap(field -> TagApproach.poseInFrontOfNearestTag(
+                        field,
                         drive.getPose(),
                         TeleopTuning.MAX_TAG_DISTANCE_METERS,
-                        TeleopTuning.TAG_APPROACH_DISTANCE_METERS)
+                        TeleopTuning.TAG_APPROACH_DISTANCE_METERS))
                 .<Command>map(target -> new DriveToPose(drive, () -> target, TeleopTuning.tagApproachConfig(), false))
                 .orElseGet(Commands::none);
     }
@@ -259,6 +299,12 @@ public class RobotContainer implements RobotBody {
     /** Called every loop from Lib's {@code MrtRobot.robotPeriodic()}, after the scheduler. */
     @Override
     public void periodic() {
+        boolean blocked = tagMapInterlock.blocked();
+        practiceMapOnFieldAlert.set(blocked);
+        Logger.recordOutput("Vision/TagMap/Name", tagMap.name());
+        Logger.recordOutput("Vision/TagMap/Practice", tagMap.practice());
+        Logger.recordOutput("Vision/TagMap/FusionBlocked", blocked);
+
         if (Constants.currentMode == RobotMode.SIM) {
             drive.setSimSlipFraction(simSlipFraction.get());
         }
