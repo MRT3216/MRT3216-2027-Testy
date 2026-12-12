@@ -20,6 +20,23 @@ Date: ____________ Onshape version or microversion: ________________ Filled in b
 - Measure to the **camera sensor / lens center**, not the case. For a rotated camera, read the
   angles from the camera's mate connector (Z out of the lens), not by eye.
 
+## What a STEP file can and cannot give us
+
+A STEP export of the whole assembly (Onshape: right click the Assembly tab, Export, STEP) lets
+the programmers pull a lot out without you:
+
+- **From STEP:** geometry and part positions, so module positions, bumper outline, wheel diameter
+  and the AdvantageScope 3D model (we convert STEP to glTF). Camera mount poses too, **if the
+  camera parts are named** (for example `Center_Cam`, `Back_Cam`, `Limelight`, matching the
+  PhotonVision names) and the robot origin is at center-floor.
+- **Still read from Onshape:** mass, center of mass and moment of inertia (STEP has no materials or
+  mass), gear ratios and motor types (not geometry), and any named mate or camera frames whose
+  Z axis points out of the lens (STEP only keeps the part's own frame, which may not match).
+
+When you export STEP: put the assembly origin at the robot center on the floor (+X forward, +Y
+left, +Z up), name each camera part, and say the units. Then fill in only sections 2 and 3's mass
+and ratio rows by hand, and check the camera rows if the parts are not named.
+
 ## 1. Cameras (fills `VisionConstants.java`)
 
 One row per camera: 2 or 4 PhotonVision cameras (`PHOTON_CAMERAS`) plus the optional Limelight
