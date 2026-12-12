@@ -77,6 +77,8 @@ alert says why; `Vision/TagMap/Name` logs which map is in use.
 The step-by-step first-day procedure, with pass/fail checks for each phase, is in
 [docs/first-day-test-plan.md](docs/first-day-test-plan.md). Print
 [docs/first-day-checklist.md](docs/first-day-checklist.md) to take to the robot.
+The CAD lead fills in [docs/cad-export-checklist.md](docs/cad-export-checklist.md) so camera mounts,
+mass, module positions and bumper size come from CAD, not guesses.
 
 These were carried over from the 2025 Testy code or are placeholders:
 
