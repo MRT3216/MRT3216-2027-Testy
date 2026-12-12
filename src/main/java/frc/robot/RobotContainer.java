@@ -273,8 +273,8 @@ public class RobotContainer implements RobotBody {
                                                                 Rotation2d.fromDegrees(checkRobotDeg.get()))),
                                 java.util.Set.of(vision)));
 
-        // Y: reset the heading so the robot's front faces away from our driver station.
-        driver.y()
+        // Menu (Start): reset the heading so the robot's front faces away from our driver station.
+        driver.menu()
                 .onTrue(
                         Commands.runOnce(
                                         () ->
