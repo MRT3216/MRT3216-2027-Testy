@@ -4,7 +4,7 @@ Robot code for **Testy**, FRC Team 3216's swerve test robot: a drive base with c
 test vision and autos on the 2027 control system (Systemcore) before the competition robot exists.
 The competition robot's repo starts from this one.
 
-- WPILib **2027.0.0-alpha-7**, Java 25, Commands v2
+- WPILib **2027.0.0-alpha-8**, Java 25, Commands v2
 - AdvantageKit logging and replay, Phoenix 6 swerve, PathPlanner, PhotonVision (+ optional
   Limelight for comparison)
 - Shared code (drive, vision, autos, utilities) comes from [MRT3216-Lib](https://github.com/MRT3216/MRT3216-Lib) in the

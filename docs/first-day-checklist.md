@@ -45,7 +45,7 @@ If the swerve ever moves off the CANivore onto a SystemCore CAN port: CAN FD off
 
 ## 3. First deploy (robot disabled, on blocks)
 
-- [ ] SystemCore image version (alpha 7 needs image 14; write it down **before** reimaging): ________
+- [ ] SystemCore image version (alpha 8 needs image 14 or later; write it down **before** reimaging): ________
 - [ ] `./gradlew build` passes, then WPILib: Deploy; console shows `Robot program starting`.
 - [ ] Driver Station: communications, code and joystick all green; voltage close to the tester.
 - [ ] AdvantageScope metadata: `GitSHA` matches and `GitDirty` says `All changes committed`.
