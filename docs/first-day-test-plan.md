@@ -6,7 +6,7 @@ a snapshot of it from Dec 10, 2026. When the plan changes, update both.
 
 Testy's first sessions on the 2027 code run in eight phases, in order, and each phase must pass
 before the next starts. The plan is written for MRT3216-2027-Testy main as of Dec 10, 2026, using
-MRT3216-Lib on WPILib 2027 alpha 8. Phase 0 and the CONFIRM values follow the checklist in issue
+MRT3216-Lib on WPILib 2027 alpha 7. Phase 0 and the CONFIRM values follow the checklist in issue
 #28. Print the [first-day checklist](first-day-checklist.md) and take it to the robot: it is the
 one-to-two page form of #28 and phases 0 to 3, with the file and line of every value and a space to
 write what you measured. Before the first practice, run the code in simulation once (WPILib: Simulate Robot Code) so
@@ -32,7 +32,7 @@ everyone knows where the AdvantageScope keys are. It fits one build-season week 
   Open AdvantageScope, connect to the robot for live data, and download the log after each phase.
   Name the saved log after the phase (for example `phase4-wheel-radius.wpilog`).
 
-**Bring:** laptop with WPILib 2027 alpha 8, AdvantageScope, Phoenix Tuner X and PhotonVision UI
+**Bring:** laptop with WPILib 2027 alpha 7, AdvantageScope, Phoenix Tuner X and PhotonVision UI
 access; tape measure (metric), carpenter's square, painter's tape; a fully charged battery plus two
 spares and a battery tester; a bathroom scale; wheel blocks; the printed AprilTags on a flat rigid
 backing (or the practice field wall); the calibration ChArUco board.
@@ -83,7 +83,7 @@ committed. Write the robot mass and the git SHA in the results log.
 Goal: code deploys, runs without crashing, and logs. Robot stays on blocks and disabled for this
 whole phase.
 
-1. Update Systemcore to the image that matches WPILib 2027 alpha 8, and set team number 3216 in
+1. Update Systemcore to the image that matches WPILib 2027 alpha 7, and set team number 3216 in
    its web page. Write the image version in the results log.
 2. Clone with `git clone --recurse-submodules`. If `lib/` is empty, run
    `git submodule update --init --recursive`.
