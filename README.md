@@ -118,7 +118,7 @@ fails the build.
 ## Running
 
 - **Simulate:** WPILib: Simulate Robot Code. Open AdvantageScope and connect to the simulator.
-- **Replay a log:** set `Constants.simMode = Mode.REPLAY`, run `./gradlew simulateJava`, and pick
+- **Replay a log:** set `Constants.simMode = RobotMode.REPLAY`, run `./gradlew simulateJava`, and pick
   the log in AdvantageScope. `./gradlew replayWatch` re-runs replay whenever the code changes.
 - **Deploy:** WPILib: Deploy Robot Code. Deploying from a branch whose name starts with `event`
   commits your changes automatically first, and is refused while `Constants.tuningMode` is
