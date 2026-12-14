@@ -97,6 +97,9 @@ test {
 // extensions disabled). Turn it on from the WPILib "Simulate Robot Code" prompt when you want it.
 wpi.sim.addGui().defaultEnabled = false
 wpi.sim.addDriverstation()
+// agent-workflow sim-smoke drives the simulated Driver Station over WebSocket. Only its run turns the server on
+// (it sets AW_SIM_SMOKE): AdvantageKit replay needs every HAL sim extension off.
+wpi.sim.addWebsocketsServer().defaultEnabled = System.getenv('AW_SIM_SMOKE') != null
 
 application.mainClass = ROBOT_MAIN_CLASS
 
