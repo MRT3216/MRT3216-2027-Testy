@@ -11,7 +11,7 @@ Tiers: **light** (docs, small mechanical edits), **standard** (normal code), **h
 
 ## Phases
 
-1. [ ] **Phase 1.** Headless sim test for the required log keys (issue #25). Run the robot loop in sim and assert the audit's required AdvantageKit keys reach the log, so a logging gap like MRT3216-Lib L1 cannot pass CI again. Files: a new test under `src/test/`; `build.gradle` only if the test needs a new task (then it stops for Dan). **Agent:** Codex / Claude. **Tier:** standard.
+1. [x] **Phase 1.** Headless sim test for the required log keys (issue #25). Run the robot loop in sim and assert the audit's required AdvantageKit keys reach the log, so a logging gap like MRT3216-Lib L1 cannot pass CI again. Done: `src/test/java/frc/robot/RobotSimTest.java` (PR 34, fixes #25). Files: a new test under `src/test/`; `build.gradle` only if the test needs a new task (then it stops for Dan). **Agent:** Codex / Claude. **Tier:** standard.
 2. [ ] **Phase 2.** X button: latch the pressed tag, cap DriveToPose speed, scale the teleop turn rate (issue #27). Files: `RobotContainer.java`, `constants/DriveConstants.java` (owner-reviewed, stops for Dan). **Agent:** interactive with Dan. **Tier:** high-risk.
 3. [ ] **Phase 3.** First SystemCore day: confirm the placeholder constants (issue #28). Files: `constants/DriveConstants.java`, `constants/VisionConstants.java`, `TunerConstants.java`, `src/main/deploy/pathplanner/settings.json` (all owner-reviewed). **Agent:** interactive with Dan on the first hardware day. **Tier:** standard.
 
