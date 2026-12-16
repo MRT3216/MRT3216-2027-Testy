@@ -62,5 +62,8 @@ class TeleopTuningTest {
         assertEquals(d.ffMaxRadiusMeters(), c.ffMaxRadiusMeters(), EPS);
         assertEquals(d.thetaFfMinErrorRad(), c.thetaFfMinErrorRad(), EPS);
         assertEquals(d.thetaFfMaxErrorRad(), c.thetaFfMaxErrorRad(), EPS);
+        assertEquals(d.retargetThresholdMeters(), c.retargetThresholdMeters(), EPS);
+        assertEquals(d.finishSpeedToleranceMps(), c.finishSpeedToleranceMps(), EPS);
+        assertEquals(d.finishOmegaToleranceRadPerSec(), c.finishOmegaToleranceRadPerSec(), EPS);
     }
 }
