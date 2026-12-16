@@ -10,6 +10,7 @@ import frc.robot.constants.VisionConstants;
 import frc.robot.vision.TagMap;
 import frc.robot.vision.TagMapInterlock;
 import java.util.List;
+import java.util.Optional;
 import org.littletonrobotics.junction.Logger;
 import org.littletonrobotics.junction.networktables.LoggedNetworkChooser;
 import org.mrt3216.lib.auto.AutoSetup;
@@ -253,7 +254,14 @@ public class RobotContainer implements RobotBody {
         // accuracy: the robot should stop square to the tag at the same spot every time.
         // Latch the target on press. The proxy only takes the drive when a valid target exists.
         // The guard also cancels the command if a practice tag map trips the field interlock.
-        tagMapInterlock.guard(driver.x()).whileTrue(Commands.deferredProxy(this::tagApproachCommand));
+        tagMapInterlock
+                .guard(driver.x())
+                .whileTrue(
+                        TagApproach.latchedApproach(
+                                this::tagApproachTarget,
+                                target ->
+                                        new DriveToPose(
+                                                drive, () -> target, TeleopTuning.tagApproachConfig(), false)));
 
         // View (in Utility mode, robot at a measured pose facing a tag): check a camera's CAD
         // mount. Set the pose, tag and camera under /Tuning/TransformCheck first; results are
@@ -285,15 +293,18 @@ public class RobotContainer implements RobotBody {
                                 .ignoringDisable(true));
     }
 
-    private Command tagApproachCommand() {
-        return tagMapInterlock.fieldForDriving()
-                .flatMap(field -> TagApproach.poseInFrontOfNearestTag(
-                        field,
-                        drive.getPose(),
-                        TeleopTuning.MAX_TAG_DISTANCE_METERS,
-                        TeleopTuning.TAG_APPROACH_DISTANCE_METERS))
-                .<Command>map(target -> new DriveToPose(drive, () -> target, TeleopTuning.tagApproachConfig(), false))
-                .orElseGet(Commands::none);
+    private Optional<Pose2d> tagApproachTarget() {
+        return tagMapInterlock
+                .fieldForDriving()
+                .flatMap(
+                        field ->
+                                TagApproach.poseInFrontOfNearestTag(
+                                        field,
+                                        drive.getPose(),
+                                        TeleopTuning.MAX_TAG_DISTANCE_METERS,
+                                        TeleopTuning.TAG_APPROACH_DISTANCE_METERS,
+                                        TeleopTuning.ROBOT_LENGTH_WITH_BUMPERS_METERS,
+                                        TeleopTuning.ROBOT_WIDTH_WITH_BUMPERS_METERS));
     }
 
     /** Called every loop from Lib's {@code MrtRobot.robotPeriodic()}, after the scheduler. */

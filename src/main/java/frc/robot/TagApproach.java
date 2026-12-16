@@ -4,10 +4,17 @@
 package frc.robot;
 
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.function.Supplier;
 import org.mrt3216.lib.util.GeometryUtil;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.Commands;
 import org.wpilib.fields.Field;
 import org.wpilib.fields.FieldTag;
 import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Transform2d;
+import org.wpilib.math.geometry.Translation2d;
 
 /** Chooses the spot in front of the nearest AprilTag, once, for the X-button drive. */
 final class TagApproach {
@@ -20,10 +27,18 @@ final class TagApproach {
      * @param robot the robot's current pose
      * @param maxTagDistanceMeters ignore tags further than this from the robot
      * @param approachDistanceMeters how far in front of the tag to stop
-     * @return the pose, or empty when no tag is within range or the target is outside the field
+     * @param robotLengthMeters robot length with bumpers (front to back)
+     * @param robotWidthMeters robot width with bumpers (side to side)
+     * @return the pose, or empty when no tag is within range or any corner of the robot would be
+     *     outside the field at the target
      */
     static Optional<Pose2d> poseInFrontOfNearestTag(
-            Field field, Pose2d robot, double maxTagDistanceMeters, double approachDistanceMeters) {
+            Field field,
+            Pose2d robot,
+            double maxTagDistanceMeters,
+            double approachDistanceMeters,
+            double robotLengthMeters,
+            double robotWidthMeters) {
         FieldTag nearest = null;
         double nearestDistance = Double.POSITIVE_INFINITY;
         for (FieldTag tag : field.getTags()) {
@@ -38,10 +53,42 @@ final class TagApproach {
             return Optional.empty();
         }
         Pose2d target = GeometryUtil.poseInFrontOfTag(nearest.getPose(), approachDistanceMeters, 0.0);
-        if (target.getX() < 0.0 || target.getX() > field.getFieldLength()
-                || target.getY() < 0.0 || target.getY() > field.getFieldWidth()) {
+        if (!footprintInsideField(field, target, robotLengthMeters, robotWidthMeters)) {
             return Optional.empty();
         }
         return Optional.of(target);
+    }
+
+    /** True when all four bumper corners of a robot at {@code pose} are on the field. */
+    static boolean footprintInsideField(
+            Field field, Pose2d pose, double robotLengthMeters, double robotWidthMeters) {
+        double halfLength = robotLengthMeters / 2.0;
+        double halfWidth = robotWidthMeters / 2.0;
+        for (double x : new double[] {-halfLength, halfLength}) {
+            for (double y : new double[] {-halfWidth, halfWidth}) {
+                Translation2d corner =
+                        pose.transformBy(new Transform2d(x, y, Rotation2d.ZERO)).getTranslation();
+                if (corner.getX() < 0.0
+                        || corner.getX() > field.getFieldLength()
+                        || corner.getY() < 0.0
+                        || corner.getY() > field.getFieldWidth()) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
+     * The X-button command: picks the target once, when it starts, and drives to that fixed pose.
+     * With no valid target it is a no-op that takes no subsystem, so the current drive command keeps
+     * running. Bind it with {@code whileTrue}: releasing the button cancels the drive.
+     *
+     * @param chooseTarget called once per press
+     * @param driveTo builds the drive command for the latched target
+     */
+    static Command latchedApproach(
+            Supplier<Optional<Pose2d>> chooseTarget, Function<Pose2d, Command> driveTo) {
+        return Commands.deferredProxy(() -> chooseTarget.get().map(driveTo).orElseGet(Commands::none));
     }
 }

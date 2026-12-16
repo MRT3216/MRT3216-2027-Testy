@@ -31,6 +31,15 @@ public final class TeleopTuning {
     /** The X button does nothing when no tag is within this distance to the robot. */
     public static final double MAX_TAG_DISTANCE_METERS = 4.0;
 
+    /**
+     * Robot length and width with bumpers, for the X-button field-boundary check. Same as
+     * {@code robotLength}/{@code robotWidth} in {@code deploy/pathplanner/settings.json}; confirm on
+     * the first SystemCore day (#28).
+     */
+    public static final double ROBOT_LENGTH_WITH_BUMPERS_METERS = 0.84;
+
+    public static final double ROBOT_WIDTH_WITH_BUMPERS_METERS = 0.84;
+
     /** Speed limit for the drive to a tag. */
     public static final double TAG_APPROACH_MAX_VELOCITY = 1.0;
 
