@@ -5,10 +5,12 @@ package frc.robot;
 
 import frc.robot.auto.TestAutos;
 import frc.robot.constants.DriveConstants;
+import frc.robot.constants.TeleopTuning;
 import frc.robot.constants.VisionConstants;
 import frc.robot.vision.TagMap;
 import frc.robot.vision.TagMapInterlock;
 import java.util.List;
+import java.util.Optional;
 import org.littletonrobotics.junction.Logger;
 import org.littletonrobotics.junction.networktables.LoggedNetworkChooser;
 import org.mrt3216.lib.auto.AutoSetup;
@@ -24,7 +26,6 @@ import org.mrt3216.lib.drive.SwerveDrive;
 import org.mrt3216.lib.robot.RobotBody;
 import org.mrt3216.lib.robot.RobotMode;
 import org.mrt3216.lib.util.AllianceFlipUtil;
-import org.mrt3216.lib.util.GeometryUtil;
 import org.mrt3216.lib.util.LoggedTunableNumber;
 import org.mrt3216.lib.vision.CameraConfig;
 import org.mrt3216.lib.vision.Vision;
@@ -37,10 +38,8 @@ import org.wpilib.command2.Commands;
 import org.wpilib.command2.button.CommandXboxController;
 import org.wpilib.command2.sysid.SysIdRoutine;
 import org.wpilib.driverstation.RobotState;
-import org.wpilib.fields.FieldTag;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
-import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.system.Filesystem;
 import org.wpilib.util.Alert;
 
@@ -231,7 +230,7 @@ public class RobotContainer implements RobotBody {
                         DriveConstants.TELEOP,
                         () -> -driver.getLeftY(),
                         () -> -driver.getLeftX(),
-                        () -> -driver.getRightX()));
+                        () -> TeleopTuning.scaleTurnStick(-driver.getRightX(), DriveConstants.TELEOP.deadband())));
 
         // A (hold): keep driving, but hold the heading snapped to the nearest 45 degrees.
         driver.a()
@@ -253,8 +252,16 @@ public class RobotContainer implements RobotBody {
 
         // X (hold): drive to 1 m in front of the closest AprilTag. Good for checking vision
         // accuracy: the robot should stop square to the tag at the same spot every time.
-        // Disabled (and cancelled if running) once a practice tag map is seen on a real field.
-        tagMapInterlock.guard(driver.x()).whileTrue(new DriveToPose(drive, this::poseInFrontOfNearestTag, DriveToPose.Config.defaults(), false));
+        // Latch the target on press. The proxy only takes the drive when a valid target exists.
+        // The guard also cancels the command if a practice tag map trips the field interlock.
+        tagMapInterlock
+                .guard(driver.x())
+                .whileTrue(
+                        TagApproach.latchedApproach(
+                                this::tagApproachTarget,
+                                target ->
+                                        new DriveToPose(
+                                                drive, () -> target, TeleopTuning.tagApproachConfig(), false)));
 
         // View (in Utility mode, robot at a measured pose facing a tag): check a camera's CAD
         // mount. Set the pose, tag and camera under /Tuning/TransformCheck first; results are
@@ -286,28 +293,18 @@ public class RobotContainer implements RobotBody {
                                 .ignoringDisable(true));
     }
 
-    /**
-     * The point 1 m in front of the AprilTag closest to the robot. Once the tag map interlock has
-     * tripped, the robot's own pose, so the command holds still.
-     */
-    private Pose2d poseInFrontOfNearestTag() {
-        var field = tagMapInterlock.fieldForDriving();
-        if (field.isEmpty()) {
-            return drive.getPose();
-        }
-        Translation2d robot = drive.getPose().getTranslation();
-        FieldTag nearest = null;
-        double nearestDistance = Double.POSITIVE_INFINITY;
-        for (FieldTag tag : field.get().getTags()) {
-            double distance = tag.getPose().toPose2d().getTranslation().getDistance(robot);
-            if (distance < nearestDistance) {
-                nearestDistance = distance;
-                nearest = tag;
-            }
-        }
-        return nearest == null
-                ? drive.getPose()
-                : GeometryUtil.poseInFrontOfTag(nearest.getPose(), 1.0, 0.0);
+    private Optional<Pose2d> tagApproachTarget() {
+        return tagMapInterlock
+                .fieldForDriving()
+                .flatMap(
+                        field ->
+                                TagApproach.poseInFrontOfNearestTag(
+                                        field,
+                                        drive.getPose(),
+                                        TeleopTuning.MAX_TAG_DISTANCE_METERS,
+                                        TeleopTuning.TAG_APPROACH_DISTANCE_METERS,
+                                        TeleopTuning.ROBOT_LENGTH_WITH_BUMPERS_METERS,
+                                        TeleopTuning.ROBOT_WIDTH_WITH_BUMPERS_METERS));
     }
 
     /** Called every loop from Lib's {@code MrtRobot.robotPeriodic()}, after the scheduler. */
