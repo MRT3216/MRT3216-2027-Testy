@@ -58,7 +58,8 @@ them.
 
 ## 2. Mass and inertia (fills `DriveConstants.java` and `pathplanner/settings.json`)
 
-Both files hold the same numbers and must be changed together.
+Both files hold the same numbers and must be changed together. The `settings.json` references
+below all point to [`src/main/deploy/pathplanner/settings.json`](../src/main/deploy/pathplanner/settings.json).
 
 | Value | Code name | In code now | From CAD |
 | --- | --- | --- | --- |

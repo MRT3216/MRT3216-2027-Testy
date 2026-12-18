@@ -85,8 +85,9 @@ whole phase.
 
 1. Update Systemcore to the image that matches WPILib 2027 alpha 7, and set team number 3216 in
    its web page. Write the image version in the results log.
-2. Clone with `git clone --recurse-submodules`. If `lib/` is empty, run
-   `git submodule update --init --recursive`.
+2. Clone with `git clone --recurse-submodules https://github.com/MRT3216/MRT3216-2027-Testy.git`.
+   In a new worktree, or if `lib/` is empty, run `git submodule update --init --recursive`
+   from the Testy repo root.
 3. Run `./gradlew build` on the laptop. It must finish with no errors before you deploy.
 4. Run WPILib: Deploy Robot Code. Watch the console for `Robot program starting`.
 5. Connect the Driver Station and check: communications, robot code and joystick lights are all
@@ -204,7 +205,7 @@ modules. If it moves on the right side only, the coupling sign is wrong there: r
 1. Robot disabled, lift it off the blocks and rotate it by hand counter-clockwise (seen from above)
    by about 90°.
 2. `Drive/Gyro/yawPosition` must increase by about 90°. Clockwise must decrease it.
-3. Press Start (reset heading). The robot pose heading in `Odometry/Robot` should become 0° (blue
+3. Press Menu (Start) to reset the heading. The robot pose heading in `Odometry/Robot` should become 0° (blue
    alliance) with the robot facing away from the driver station.
 
 **Pass:** all wheels read 0° ± 2° when straight; forward, left and counter-clockwise commands make
@@ -280,7 +281,7 @@ baseline that vision must correct. Turn vision off for this phase by covering th
 (or unplugging the Orange Pis), so `Vision/Summary/FusedCount` stays at 0.
 
 **Set up:** mark a start spot with tape: a 30 cm cross, and a line showing the robot's heading. Put
-the robot's center on the cross, square to the line. Press Start so the heading reads 0°. In
+the robot's center on the cross, square to the line. Press Menu (Start) so the heading reads 0°. In
 AdvantageScope, add a 2D Field tab with `Odometry/Robot`, and a Line Graph with `Odometry/Robot` X,
 Y and rotation.
 
