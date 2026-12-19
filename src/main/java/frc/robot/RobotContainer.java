@@ -16,11 +16,7 @@ import org.littletonrobotics.junction.networktables.LoggedNetworkChooser;
 import org.mrt3216.lib.auto.AutoSetup;
 import org.mrt3216.lib.auto.DriveToPose;
 import org.mrt3216.lib.drive.DriveCommands;
-import org.mrt3216.lib.drive.GyroIO;
-import org.mrt3216.lib.drive.GyroIOPigeon2;
-import org.mrt3216.lib.drive.ModuleIO;
-import org.mrt3216.lib.drive.ModuleIOSim;
-import org.mrt3216.lib.drive.ModuleIOTalonFX;
+import org.mrt3216.lib.drive.DriveFactory;
 import org.mrt3216.lib.drive.SwerveConfig;
 import org.mrt3216.lib.drive.SwerveDrive;
 import org.mrt3216.lib.robot.RobotBody;
@@ -110,16 +106,9 @@ public class RobotContainer implements RobotBody {
         List<CameraConfig> cameras = VisionConstants.allCameras();
         VisionIO[] cameraIOs = new VisionIO[cameras.size()];
 
+        drive = DriveFactory.create(Constants.currentMode, config, DriveConstants.STEER_MOTOR);
         switch (Constants.currentMode) {
             case REAL -> {
-                drive =
-                        new SwerveDrive(
-                                config,
-                                new GyroIOPigeon2(config),
-                                new ModuleIOTalonFX(config, config.frontLeft()),
-                                new ModuleIOTalonFX(config, config.frontRight()),
-                                new ModuleIOTalonFX(config, config.backLeft()),
-                                new ModuleIOTalonFX(config, config.backRight()));
                 for (int i = 0; i < cameras.size(); i++) {
                     cameraIOs[i] =
                             isLimelight(i)
@@ -128,14 +117,6 @@ public class RobotContainer implements RobotBody {
                 }
             }
             case SIM -> {
-                drive =
-                        new SwerveDrive(
-                                config,
-                                new GyroIO() {},
-                                simModule(config, 0),
-                                simModule(config, 1),
-                                simModule(config, 2),
-                                simModule(config, 3));
                 // PhotonVision cameras are simulated; the Limelight has no simulation.
                 for (int i = 0; i < cameras.size(); i++) {
                     cameraIOs[i] =
@@ -146,15 +127,7 @@ public class RobotContainer implements RobotBody {
                 }
             }
             default -> {
-                // Replay: no hardware, every input comes from the log.
-                drive =
-                        new SwerveDrive(
-                                config,
-                                new GyroIO() {},
-                                new ModuleIO() {},
-                                new ModuleIO() {},
-                                new ModuleIO() {},
-                                new ModuleIO() {});
+                // Replay: camera inputs come from the log.
                 for (int i = 0; i < cameras.size(); i++) {
                     cameraIOs[i] = new VisionIO() {};
                 }
@@ -187,11 +160,6 @@ public class RobotContainer implements RobotBody {
     private static boolean isLimelight(int cameraIndex) {
         return VisionConstants.LIMELIGHT_ENABLED
                 && cameraIndex == VisionConstants.PHOTON_CAMERAS.size();
-    }
-
-    private static ModuleIO simModule(SwerveConfig config, int index) {
-        return new ModuleIOSim(
-                config.modules().get(index), DriveConstants.DRIVE_MOTOR, DriveConstants.STEER_MOTOR);
     }
 
     /** Characterization and test routines, next to the PathPlanner autos in the chooser. */
