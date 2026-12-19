@@ -33,6 +33,7 @@ import org.wpilib.simulation.SimHooks;
  *
  * <ul>
  *   <li>the auto does not run for its whole timeout, or does not end after it,
+ *   <li>any of the four simulated drive modules fails to move during the auto,
  *   <li>any loop throws,
  *   <li>loops overrun in a storm (more than a tenth of them slower than {@link #SLOW_LOOP_MS}),
  *   <li>a key from {@link RequiredLogKeys} never reached the log.
@@ -107,6 +108,8 @@ class RobotSimTest {
             DriverStationSim.setRobotMode(RobotMode.AUTONOMOUS);
             DriverStationSim.setEnabled(true);
             DriverStationSim.notifyNewData();
+            double[] wheelPositionsBeforeAuto =
+                    container.getDrive().getWheelRadiusCharacterizationPositions();
             Command auto = TestAutos.driveForwardTimed(container.getDrive());
             assertNotNull(auto);
             CommandScheduler.getInstance().schedule(auto);
@@ -116,6 +119,14 @@ class RobotSimTest {
             assertTrue(
                     auto.isScheduled(),
                     "the timed auto should still be running after " + AUTO_LOOPS * LOOP_SECONDS + " s");
+            double[] wheelPositionsDuringAuto =
+                    container.getDrive().getWheelRadiusCharacterizationPositions();
+            for (int module = 0; module < wheelPositionsBeforeAuto.length; module++) {
+                double travel =
+                        Math.abs(wheelPositionsDuringAuto[module] - wheelPositionsBeforeAuto[module]);
+                assertTrue(travel > 0.1, "sim module " + module + " must drive during timed auto");
+            }
+
             for (int i = 0; i < PAST_TIMEOUT_LOOPS; i++) {
                 loop(container);
             }
