@@ -3,6 +3,7 @@
 
 package frc.robot;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -33,6 +34,7 @@ import org.wpilib.simulation.SimHooks;
  *
  * <ul>
  *   <li>the auto does not run for its whole timeout, or does not end after it,
+ *   <li>any of the four simulated drive modules fails to move during the auto,
  *   <li>any loop throws,
  *   <li>loops overrun in a storm (more than a tenth of them slower than {@link #SLOW_LOOP_MS}),
  *   <li>a key from {@link RequiredLogKeys} never reached the log.
@@ -46,6 +48,7 @@ import org.wpilib.simulation.SimHooks;
  * AutoBuilder can be configured once per JVM, so everything runs in a single method.
  */
 class RobotSimTest {
+    private static final int MODULE_COUNT = 4;
     private static final int DISABLED_LOOPS = 25;
     private static final double LOOP_SECONDS = 0.02;
     /** Loops that fit inside the timed auto's timeout, with margin (1.2 s of a 2 s auto). */
@@ -107,6 +110,8 @@ class RobotSimTest {
             DriverStationSim.setRobotMode(RobotMode.AUTONOMOUS);
             DriverStationSim.setEnabled(true);
             DriverStationSim.notifyNewData();
+            double[] wheelPositionsBeforeAuto =
+                    container.getDrive().getWheelRadiusCharacterizationPositions();
             Command auto = TestAutos.driveForwardTimed(container.getDrive());
             assertNotNull(auto);
             CommandScheduler.getInstance().schedule(auto);
@@ -116,6 +121,17 @@ class RobotSimTest {
             assertTrue(
                     auto.isScheduled(),
                     "the timed auto should still be running after " + AUTO_LOOPS * LOOP_SECONDS + " s");
+            double[] wheelPositionsDuringAuto =
+                    container.getDrive().getWheelRadiusCharacterizationPositions();
+            // Without these, a short or empty array would skip modules and still pass.
+            assertEquals(MODULE_COUNT, wheelPositionsBeforeAuto.length, "module positions before auto");
+            assertEquals(MODULE_COUNT, wheelPositionsDuringAuto.length, "module positions during auto");
+            for (int module = 0; module < MODULE_COUNT; module++) {
+                double travel =
+                        Math.abs(wheelPositionsDuringAuto[module] - wheelPositionsBeforeAuto[module]);
+                assertTrue(travel > 0.1, "sim module " + module + " must drive during timed auto");
+            }
+
             for (int i = 0; i < PAST_TIMEOUT_LOOPS; i++) {
                 loop(container);
             }
