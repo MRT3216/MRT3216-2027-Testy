@@ -5,7 +5,9 @@ package frc.robot;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.wpilib.units.Units.MetersPerSecond;
 
+import com.pathplanner.lib.config.ModuleConfig;
 import com.pathplanner.lib.config.RobotConfig;
 import frc.robot.constants.DriveConstants;
 import frc.robot.constants.TeleopTuning;
@@ -15,6 +17,7 @@ import java.nio.file.Path;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
+import org.wpilib.math.system.DCMotor;
 
 /** Guard against updating the robot model in code without updating PathPlanner's GUI settings. */
 class PathPlannerRobotModelTest {
@@ -95,5 +98,28 @@ class PathPlannerRobotModelTest {
                 setting("wheelCOF"),
                 1e-9,
                 "Update wheelCOF in " + SETTINGS + " when changing WHEEL_COF");
+    }
+
+    @Test
+    void driveMotorSpeedAndCurrentLimitMatchTheCode() throws Exception {
+        ModuleConfig pathPlanner = RobotConfig.fromGUISettings().moduleConfig;
+        assertEquals(
+                TunerConstants.kSpeedAt12Volts.in(MetersPerSecond),
+                pathPlanner.maxDriveVelocityMPS,
+                1e-3,
+                "Update maxDriveSpeed in " + SETTINGS + " when changing kSpeedAt12Volts");
+        assertEquals(
+                TunerConstants.FrontLeft.SlipCurrent,
+                pathPlanner.driveCurrentLimit,
+                1e-3,
+                "Update driveCurrentLimit in " + SETTINGS + " when changing kSlipCurrent");
+
+        // PathPlanner stores the motor after gearing. Apply the gearing from the same file, so a gearing
+        // mismatch is reported only by the gearing test.
+        DCMotor expected = DriveConstants.DRIVE_MOTOR.withReduction(setting("driveGearing"));
+        String message = "Update driveMotorType in " + SETTINGS + " when changing DRIVE_MOTOR";
+        assertEquals(expected.stallTorque, pathPlanner.driveMotor.stallTorque, 1e-6, message);
+        assertEquals(expected.stallCurrent, pathPlanner.driveMotor.stallCurrent, 1e-6, message);
+        assertEquals(expected.freeSpeed, pathPlanner.driveMotor.freeSpeed, 1e-6, message);
     }
 }
