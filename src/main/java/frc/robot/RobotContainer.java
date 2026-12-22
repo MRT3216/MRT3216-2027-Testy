@@ -106,6 +106,9 @@ public class RobotContainer implements RobotBody {
         List<CameraConfig> cameras = VisionConstants.allCameras();
         VisionIO[] cameraIOs = new VisionIO[cameras.size()];
 
+        // The factory picks the drive hardware for the mode. Tests: RobotSimTest runs SIM through this
+        // class; TestyDriveFactoryTest checks REAL's hardware classes and module order, and that
+        // REPLAY builds with no hardware. Real CAN devices are only checked on the robot.
         drive = DriveFactory.create(Constants.currentMode, config, DriveConstants.STEER_MOTOR);
         switch (Constants.currentMode) {
             case REAL -> {
