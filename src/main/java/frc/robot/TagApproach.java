@@ -21,6 +21,9 @@ import org.wpilib.math.geometry.Translation2d;
  * drive.
  */
 final class TagApproach {
+    /** Closer than this to the plane of a tag's face counts as level with it (math roundoff). */
+    private static final double FACE_PLANE_TOLERANCE_METERS = 1e-6;
+
     private TagApproach() {}
 
     /**
@@ -69,7 +72,7 @@ final class TagApproach {
 
     /** True when the robot's center is on the side the tag's face points to (the tag's +X side). */
     private static boolean facesRobot(FieldTag tag, Pose2d robot) {
-        return robot.relativeTo(tag.getPose().toPose2d()).getX() > 0.0;
+        return robot.relativeTo(tag.getPose().toPose2d()).getX() > FACE_PLANE_TOLERANCE_METERS;
     }
 
     /** True when all four bumper corners of a robot at {@code pose} are on the field. */

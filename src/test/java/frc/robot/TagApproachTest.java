@@ -110,6 +110,28 @@ class TagApproachTest {
     }
 
     @Test
+    void skipsTagWhenTheRobotIsLevelWithItsFace() {
+        // Exactly alongside the tag is not in front of it. Rotating by the tag's yaw leaves a tiny
+        // roundoff error, which must not count as in front, on either side or for any facing.
+        for (int yawDegrees = 0; yawDegrees < 360; yawDegrees += 45) {
+            Rotation2d yaw = Rotation2d.fromDegrees(yawDegrees);
+            Pose3d tagPose = new Pose3d(8.0, 4.0, 0.5, new Rotation3d(0.0, 0.0, yaw.getRadians()));
+            Field field = field(new FieldTag(1, tagPose));
+            for (double side : new double[] {-0.5, 0.5}) {
+                Pose2d robot =
+                        new Pose2d(
+                                8.0 - side * yaw.getSin(), 4.0 + side * yaw.getCos(), Rotation2d.ZERO);
+                assertTrue(target(field, robot).isEmpty(), "yaw " + yawDegrees + ", side " + side);
+            }
+        }
+        // The same case with the robot's position typed in, not computed from the yaw.
+        FieldTag facingPlusY =
+                new FieldTag(1, new Pose3d(8.0, 4.0, 0.5, new Rotation3d(0.0, 0.0, Math.PI / 2.0)));
+        assertTrue(target(field(facingPlusY), new Pose2d(8.5, 4.0, Rotation2d.ZERO)).isEmpty());
+        assertTrue(target(field(facingPlusY), new Pose2d(7.5, 4.0, Rotation2d.ZERO)).isEmpty());
+    }
+
+    @Test
     void frontTargetUnchanged() {
         // In front of the tag and off to one side: still 1 m straight out from the tag, facing it.
         Field field = field(new FieldTag(1, new Pose3d(6.0, 4.0, 0.5, Rotation3d.ZERO)));
