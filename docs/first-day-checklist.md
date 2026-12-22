@@ -26,7 +26,7 @@ to [`src/main/deploy/pathplanner/settings.json`](../src/main/deploy/pathplanner/
 
 | ✓ | What | Where in code | In code now | Measured / confirmed |
 | --- | --- | --- | --- | --- |
-| [ ] | Drive and steer motor type | `DriveConstants.java:22-24` | Kraken X60 FOC | |
+| [ ] | Drive and steer motor type | `DriveConstants.java:22-24` and `settings.json:22` (drive motor) | Kraken X60 FOC | |
 | [ ] | Robot mass, with battery and bumpers (kg) | `DriveConstants.java:30` and `pathplanner/settings.json:16` | 74.088 | |
 | [ ] | Moment of inertia (kg·m²): mass × (L² + W²) / 12 | `DriveConstants.java:33` and `settings.json:17` | 6.883 | |
 | [ ] | Bumper size, length × width (m) | `settings.json:2-3` and `TeleopTuning.java:39-41` | 0.84 × 0.84 | |
