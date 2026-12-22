@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.ctre.phoenix6.configs.CANcoderConfiguration;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
@@ -14,15 +15,18 @@ import com.ctre.phoenix6.swerve.SwerveModuleConstants;
 import frc.robot.constants.DriveConstants;
 import frc.robot.generated.TunerConstants;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.mrt3216.lib.robot.RobotMode;
 import org.wpilib.command2.CommandScheduler;
+import org.wpilib.driverstation.RobotState;
 import org.wpilib.hardware.hal.HAL;
 import org.wpilib.math.kinematics.ChassisVelocities;
 import org.wpilib.math.kinematics.SwerveModulePosition;
+import org.wpilib.simulation.DriverStationSim;
 
 /**
  * Checks the shared {@link DriveFactory} with Testy's own drivetrain config in the two modes {@code
@@ -106,10 +110,15 @@ class TestyDriveFactoryTest {
     }
 
     private static void assertConstructorReached(Class<?> expected, Executable construct) {
-        StackTraceElement thrownFrom =
-                assertThrows(NullPointerException.class, construct).getStackTrace()[0];
-        assertEquals(expected.getName(), thrownFrom.getClassName());
-        assertEquals("<init>", thrownFrom.getMethodName());
+        NullPointerException failure = assertThrows(NullPointerException.class, construct);
+        // Any frame, not just the top one: the constructor may check its arguments in a helper.
+        assertTrue(
+                Arrays.stream(failure.getStackTrace())
+                        .anyMatch(
+                                frame ->
+                                        frame.getClassName().equals(expected.getName())
+                                                && frame.getMethodName().equals("<init>")),
+                "expected the " + expected.getSimpleName() + " constructor to run");
     }
 
     @Test
@@ -120,20 +129,34 @@ class TestyDriveFactoryTest {
         assertBareInterface(CanBusIO.class, replay.canBus(CONFIG));
         assertBareInterface(ModuleIO.class, replay.module(CONFIG, TunerConstants.FrontLeft));
 
-        // The same call RobotContainer makes. With no log to replay, the wheels must stay still.
-        SwerveDrive drive =
-                DriveFactory.create(RobotMode.REPLAY, CONFIG, DriveConstants.STEER_MOTOR);
+        // The same call RobotContainer makes. Commanded to drive with the robot enabled, sim wheels
+        // move but replay wheels, with no log to replay, must stay still.
+        for (double travel : wheelTravelWhenDriven(RobotMode.SIM)) {
+            assertTrue(travel > 0.01, "sim wheels should turn, or this check proves nothing");
+        }
+        for (double travel : wheelTravelWhenDriven(RobotMode.REPLAY)) {
+            assertEquals(0.0, travel, 1e-9);
+        }
+    }
+
+    /** Distance each of the four wheels moves while an enabled robot is told to drive forward. */
+    private static double[] wheelTravelWhenDriven(RobotMode mode) {
+        SwerveDrive drive = DriveFactory.create(mode, CONFIG, DriveConstants.STEER_MOTOR);
         try {
-            for (int i = 0; i < 10; i++) {
+            DriverStationSim.setRobotMode(org.wpilib.hardware.hal.RobotMode.AUTONOMOUS);
+            DriverStationSim.setEnabled(true);
+            DriverStationSim.notifyNewData();
+            assertTrue(RobotState.isEnabled(), "the robot must be enabled for this check");
+            for (int i = 0; i < 25; i++) {
                 drive.runVelocity(new ChassisVelocities(1.0, 0.0, 0.0));
                 drive.periodic();
             }
             SwerveModulePosition[] positions = drive.getModulePositions();
             assertEquals(4, positions.length);
-            for (SwerveModulePosition position : positions) {
-                assertEquals(0.0, position.distance, 1e-9);
-            }
+            return Arrays.stream(positions).mapToDouble(p -> Math.abs(p.distance)).toArray();
         } finally {
+            DriverStationSim.setEnabled(false);
+            DriverStationSim.notifyNewData();
             CommandScheduler.getInstance().unregisterSubsystem(drive);
         }
     }
