@@ -60,8 +60,12 @@ memory.
 | Controller serial | `Constants.EXPECTED_SERIAL` | Blank (low alert) | Copied from the first log in phase 1. |
 
 Also update `src/main/deploy/pathplanner/settings.json` with the same mass, MOI and module
-positions, and measure the bumper size (0.84 m square is a guess there). It only feeds the
-PathPlanner app's preview, but a wrong size makes paths look reachable when they are not.
+positions (and wheel radius and drive gearing if they change), and measure the bumper size (0.84 m
+square is a guess). Put the bumper size in two places: `settings.json`, where a wrong size makes
+paths look reachable in the PathPlanner app when they are not, and
+`TeleopTuning.ROBOT_LENGTH_WITH_BUMPERS_METERS` / `ROBOT_WIDTH_WITH_BUMPERS_METERS`, where it decides
+whether the X-button target keeps the robot inside the field. A unit test fails the build when the
+code and `settings.json` disagree.
 
 The pre-power checklist, robot off:
 
