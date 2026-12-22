@@ -21,7 +21,7 @@ Date: ______________ Git SHA deployed: ______________ Laptop driver: ___________
 ## 2. Values to confirm (issue #28)
 
 Measure each value, write it in the last column, then change it in code and commit. Line numbers
-are for main on Dec 11, 2026; search for the name if they have moved. The `settings.json` rows refer
+are for main on Dec 21, 2026; search for the name if they have moved. The `settings.json` rows refer
 to [`src/main/deploy/pathplanner/settings.json`](../src/main/deploy/pathplanner/settings.json).
 
 | ✓ | What | Where in code | In code now | Measured / confirmed |
@@ -29,9 +29,9 @@ to [`src/main/deploy/pathplanner/settings.json`](../src/main/deploy/pathplanner/
 | [ ] | Drive and steer motor type | `DriveConstants.java:22-24` | Kraken X60 FOC | |
 | [ ] | Robot mass, with battery and bumpers (kg) | `DriveConstants.java:30` and `pathplanner/settings.json:16` | 74.088 | |
 | [ ] | Moment of inertia (kg·m²): mass × (L² + W²) / 12 | `DriveConstants.java:33` and `settings.json:17` | 6.883 | |
-| [ ] | Bumper size, length × width (m) | `settings.json:2-3` | 0.84 × 0.84 | |
-| [ ] | Module positions, half of wheel-center spacing (in) | `TunerConstants.java:143-177` | ±10.75 | |
-| [ ] | Drive / steer gear ratio, wheel size | `TunerConstants.java:90-92` | 6.746 / 12.8, 2 in | |
+| [ ] | Bumper size, length × width (m) | `settings.json:2-3` and `TeleopTuning.java:39-41` | 0.84 × 0.84 | |
+| [ ] | Module positions, half of wheel-center spacing (in) | `TunerConstants.java:143-177` and `settings.json:18, 25-32` | ±10.75 (±0.27305 m, trackwidth 0.5461 m) | |
+| [ ] | Drive / steer gear ratio, wheel size | `TunerConstants.java:90-92` and `settings.json:19-20` (drive ratio, wheel radius) | 6.746 / 12.8, 2 in (0.0508 m) | |
 | [ ] | CAN bus name, CAN FD | `TunerConstants.java:79`, `DriveConstants.java:42` | `Drivetrain`, FD on | |
 | [ ] | Pigeon 2 CAN ID | `TunerConstants.java:97` | 14 | |
 | [ ] | Camera names, exactly as in the PhotonVision UI | `VisionConstants.java:65-80` | `Center_Cam`, `Back_Cam` | |
@@ -40,6 +40,9 @@ to [`src/main/deploy/pathplanner/settings.json`](../src/main/deploy/pathplanner/
 | [ ] | Field layout matches the tags you test against | `VisionConstants.java:30` | 2026 Rebuilt, welded | |
 | [ ] | Practice tag map stays blank on main | `VisionConstants.java:42` | `""` | |
 | [ ] | Controller serial (`RobotSerial` in the log metadata) | `Constants.java:30` | `""` (low alert) | |
+
+Where a row names `settings.json` and a Java file, change both: a unit test (`PathPlannerRobotModelTest`)
+fails the build when they disagree.
 
 If the swerve ever moves off the CANivore onto a SystemCore CAN port: CAN FD off and
 `ODOMETRY_FREQUENCY_HZ` (`DriveConstants.java:39`) to 100.

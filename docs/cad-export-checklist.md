@@ -78,7 +78,7 @@ stays the CAD number unless someone does a swing test.
 | --- | --- | --- | --- |
 | Module wheel-center positions, each of FL, FR, BL, BR: x and y | `kFrontLeftXPos`, `kFrontLeftYPos`, and so on; settings `flModuleX`... | ±10.75 in (square) | |
 | Wheelbase (front to back) and trackwidth (left to right), center to center | settings `robotTrackwidth` | 0.5461 m trackwidth | |
-| Wheel diameter, new tread | `kWheelRadius` (half of this) | 2 in radius | |
+| Wheel diameter, new tread | `kWheelRadius` (half of this), settings `driveWheelRadius` | 2 in radius | |
 | Drive gear ratio (motor turns per wheel turn) | `kDriveGearRatio`, settings `driveGearing` | 6.746 | |
 | Steer gear ratio (motor turns per module turn) | `kSteerGearRatio` | 12.8 | |
 | Module model and gear stage (for the ratios above) | none | | |
@@ -89,12 +89,12 @@ front-left is +x, +y; front-right is +x, −y; back-left is −x, +y; back-right
 **Still measure at the robot:** the wheel radius (run Drive Wheel Radius Characterization; worn
 tread is smaller than CAD) and the CANcoder offsets, which come from Tuner X, never from CAD.
 
-## 4. Bumpers (fills `pathplanner/settings.json`)
+## 4. Bumpers (fills `pathplanner/settings.json` and `TeleopTuning.java`)
 
 | Value | Code name | In code now | From CAD |
 | --- | --- | --- | --- |
-| Outside length, bumpers on (m) | `robotLength` | 0.84 | |
-| Outside width, bumpers on (m) | `robotWidth` | 0.84 | |
+| Outside length, bumpers on (m) | settings `robotLength`, `ROBOT_LENGTH_WITH_BUMPERS_METERS` | 0.84 | |
+| Outside width, bumpers on (m) | settings `robotWidth`, `ROBOT_WIDTH_WITH_BUMPERS_METERS` | 0.84 | |
 | Bumper center offset from robot center, x and y | `bumperOffsetX`, `bumperOffsetY` | 0, 0 | |
 | Frame perimeter length × width (for the rule check) | none | | |
 
