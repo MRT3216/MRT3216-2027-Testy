@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.pathplanner.lib.auto.AutoBuilder;
 import frc.robot.auto.TestAutos;
 import frc.robot.constants.TeleopTuning;
 import frc.robot.constants.VisionConstants;
@@ -42,7 +43,8 @@ import org.wpilib.simulation.SimHooks;
  *   <li>loops overrun in a storm (more than a tenth of them slower than {@link #SLOW_LOOP_MS}),
  *   <li>a key from {@link RequiredLogKeys} never reached the log,
  *   <li>the X button has a tag to drive to before a camera has confirmed the robot's position, or
- *       has none after the simulated cameras did, or still has one after they stop.
+ *       has none after the simulated cameras did, or still has one after a pose reset or
+ *       after the cameras stop.
  * </ul>
  *
  * <p>Robot time is simulated: timing is paused and each loop steps it by {@link #LOOP_SECONDS}, so
@@ -137,6 +139,27 @@ class RobotSimTest {
             assertTrue(
                     container.tagApproachTarget().isPresent(),
                     "X has a target once the cameras have confirmed the robot's position");
+            // An auto sets its starting pose the way PathPlanner does: 1 m further from the same tag,
+            // so a tag is still in range, but no camera has checked the new position.
+            Pose2d resetPose =
+                    GeometryUtil.poseInFrontOfTag(
+                            VisionConstants.FIELD.getTagPose(X_BUTTON_TAG).orElseThrow(), 3.0, 0.0);
+            AutoBuilder.resetOdom(resetPose).initialize();
+            assertEquals(
+                    0.0,
+                    resetPose.getTranslation().getDistance(container.getDrive().getPose().getTranslation()),
+                    1e-6,
+                    "test setup: the pose was reset");
+            assertTrue(
+                    container.tagApproachTarget().isEmpty(),
+                    "X must do nothing after a pose reset until a camera confirms the new position");
+            for (int i = 0; i < DISABLED_LOOPS; i++) {
+                loop(container);
+            }
+            assertTrue(
+                    container.tagApproachTarget().isPresent(),
+                    "X has a target once the cameras have confirmed the new position");
+
             // Time passes with no camera frames, as when the cameras drop out. AdvantageKit only
             // moves the clock at the start of a loop, so run one without the scheduler (no vision).
             SimHooks.stepTiming(TeleopTuning.MAX_VISION_AGE_SECS + 0.5);

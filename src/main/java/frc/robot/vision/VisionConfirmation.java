@@ -8,6 +8,7 @@ import java.util.function.Supplier;
 import org.mrt3216.lib.vision.VisionConsumer;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.linalg.Matrix;
 import org.wpilib.math.numbers.N1;
 import org.wpilib.math.numbers.N3;
@@ -20,38 +21,55 @@ import org.wpilib.math.numbers.N3;
  * <p>A vision pose confirms the estimate when, right after it is fused, the estimate is within
  * {@code maxDisagreementMeters} of it. Being fused is not enough: each measurement only moves the
  * estimate part of the way, so just after a restart the estimate can still be meters off.
+ *
+ * <p>Setting the pose (an auto's starting pose, for example) throws the confirmation away, because
+ * no camera has checked the new position. The drive does not announce a reset, so it is recognized
+ * as the estimate moving more than {@code maxStepMeters} in one loop with no vision pose fused. Call
+ * {@link #update()} every loop to catch it.
  */
 public final class VisionConfirmation {
+    private final Supplier<Pose2d> estimate;
     private final double maxAgeSecs;
     private final double maxDisagreementMeters;
+    private final double maxStepMeters;
     /** Capture time of the newest vision pose that confirmed the estimate, NaN before the first. */
     private double lastConfirmedTimestamp = Double.NaN;
+    /** The estimate when last looked at, to notice a reset. */
+    private Translation2d lastEstimate;
 
     /**
+     * @param estimate the drive's estimated pose
      * @param maxAgeSecs the estimate stops counting as confirmed this long after the last
      *     confirming vision pose was captured
      * @param maxDisagreementMeters how far the estimate may be from a vision pose just fused
+     * @param maxStepMeters a bigger move of the estimate between two loops, with no vision pose
+     *     fused, is a pose reset and not driving
      */
-    public VisionConfirmation(double maxAgeSecs, double maxDisagreementMeters) {
+    public VisionConfirmation(
+            Supplier<Pose2d> estimate,
+            double maxAgeSecs,
+            double maxDisagreementMeters,
+            double maxStepMeters) {
+        this.estimate = estimate;
         this.maxAgeSecs = maxAgeSecs;
         this.maxDisagreementMeters = maxDisagreementMeters;
+        this.maxStepMeters = maxStepMeters;
+        lastEstimate = estimate.get().getTranslation();
     }
 
     /**
      * Wraps the drive to watch the vision poses that reach it. Put this inside {@link TagMap#gate},
      * so poses the gate drops do not count.
-     *
-     * @param drive where the vision poses go
-     * @param estimate the drive's estimated pose
      */
-    public VisionConsumer watch(VisionConsumer drive, Supplier<Pose2d> estimate) {
+    public VisionConsumer watch(VisionConsumer drive) {
         return new VisionConsumer() {
             @Override
             public void addVisionMeasurement(
                     Pose2d visionRobotPose, double timestampSeconds, Matrix<N3, N1> stdDevs) {
+                update(); // a reset since the last look must not hide in this correction
                 drive.addVisionMeasurement(visionRobotPose, timestampSeconds, stdDevs);
-                double disagreement =
-                        estimate.get().getTranslation().getDistance(visionRobotPose.getTranslation());
+                lastEstimate = estimate.get().getTranslation();
+                double disagreement = lastEstimate.getDistance(visionRobotPose.getTranslation());
                 if (disagreement <= maxDisagreementMeters
                         && !(timestampSeconds <= lastConfirmedTimestamp)) {
                     lastConfirmedTimestamp = timestampSeconds;
@@ -80,8 +98,18 @@ public final class VisionConfirmation {
         };
     }
 
-    /** Seconds since vision last confirmed the pose, or NaN when it never has. */
+    /** Forgets the last confirmation when the pose was reset. Call every loop. */
+    public void update() {
+        Translation2d now = estimate.get().getTranslation();
+        if (now.getDistance(lastEstimate) > maxStepMeters) {
+            lastConfirmedTimestamp = Double.NaN;
+        }
+        lastEstimate = now;
+    }
+
+    /** Seconds since vision last confirmed the pose, or NaN when it has not since start-up or a reset. */
     public double ageSecs(double now) {
+        update();
         return now - lastConfirmedTimestamp;
     }
 
