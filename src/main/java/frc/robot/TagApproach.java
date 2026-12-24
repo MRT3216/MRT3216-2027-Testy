@@ -16,12 +16,20 @@ import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Transform2d;
 import org.wpilib.math.geometry.Translation2d;
 
-/** Chooses the spot in front of the nearest AprilTag, once, for the X-button drive. */
+/**
+ * Chooses the spot in front of the nearest AprilTag that faces the robot, once, for the X-button
+ * drive.
+ */
 final class TagApproach {
+    /** Closer than this to the plane of a tag's face counts as level with it (math roundoff). */
+    private static final double FACE_PLANE_TOLERANCE_METERS = 1e-6;
+
     private TagApproach() {}
 
     /**
-     * The pose {@code approachDistanceMeters} in front of the tag nearest to the robot, facing it.
+     * The pose {@code approachDistanceMeters} in front of the nearest tag that faces the robot,
+     * facing it. Tags the robot is behind are skipped: the spot in front of them is on the other
+     * side of the field element, and the drive there is a straight line.
      *
      * @param field the field layout
      * @param robot the robot's current pose
@@ -29,8 +37,8 @@ final class TagApproach {
      * @param approachDistanceMeters how far in front of the tag to stop
      * @param robotLengthMeters robot length with bumpers (front to back)
      * @param robotWidthMeters robot width with bumpers (side to side)
-     * @return the pose, or empty when no tag is within range or any corner of the robot would be
-     *     outside the field at the target
+     * @return the pose, or empty when no tag facing the robot is within range or any corner of
+     *     the robot would be outside the field at the target
      */
     static Optional<Pose2d> poseInFrontOfNearestTag(
             Field field,
@@ -42,6 +50,9 @@ final class TagApproach {
         FieldTag nearest = null;
         double nearestDistance = Double.POSITIVE_INFINITY;
         for (FieldTag tag : field.getTags()) {
+            if (!facesRobot(tag, robot)) {
+                continue;
+            }
             double distance =
                     tag.getPose().toPose2d().getTranslation().getDistance(robot.getTranslation());
             if (distance < nearestDistance) {
@@ -57,6 +68,11 @@ final class TagApproach {
             return Optional.empty();
         }
         return Optional.of(target);
+    }
+
+    /** True when the robot's center is on the side the tag's face points to (the tag's +X side). */
+    private static boolean facesRobot(FieldTag tag, Pose2d robot) {
+        return robot.relativeTo(tag.getPose().toPose2d()).getX() > FACE_PLANE_TOLERANCE_METERS;
     }
 
     /** True when all four bumper corners of a robot at {@code pose} are on the field. */
