@@ -8,9 +8,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.pathplanner.lib.auto.AutoBuilder;
 import frc.robot.auto.TestAutos;
+import frc.robot.constants.TeleopTuning;
 import frc.robot.constants.VisionConstants;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
@@ -18,13 +21,24 @@ import org.junit.jupiter.api.Test;
 import org.littletonrobotics.junction.LogDataReceiver;
 import org.littletonrobotics.junction.LogTable;
 import org.littletonrobotics.junction.Logger;
+import org.mrt3216.lib.auto.DriveToPose;
+import org.mrt3216.lib.util.GeometryUtil;
+import org.mrt3216.lib.util.LoggedTunableNumber;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.CommandScheduler;
+import org.wpilib.command2.Commands;
 import org.wpilib.hardware.hal.AllianceStationID;
 import org.wpilib.hardware.hal.HAL;
 import org.wpilib.hardware.hal.RobotMode;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Pose3d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Transform2d;
+import org.wpilib.networktables.NetworkTableEntry;
+import org.wpilib.networktables.NetworkTableInstance;
 import org.wpilib.simulation.DriverStationSim;
 import org.wpilib.simulation.SimHooks;
+import org.wpilib.simulation.XboxControllerSim;
 
 /**
  * Runs the whole robot headless in simulation: builds {@link RobotContainer} (so a constructor that
@@ -37,7 +51,9 @@ import org.wpilib.simulation.SimHooks;
  *   <li>any of the four simulated drive modules fails to move during the auto,
  *   <li>any loop throws,
  *   <li>loops overrun in a storm (more than a tenth of them slower than {@link #SLOW_LOOP_MS}),
- *   <li>a key from {@link RequiredLogKeys} never reached the log.
+ *   <li>a key from {@link RequiredLogKeys} never reached the log,
+ *   <li>holding X drives to a tag before a camera has confirmed the robot's position, after a pose
+ *       reset or after the cameras stop, or does not drive once they have confirmed it.
  * </ul>
  *
  * <p>Robot time is simulated: timing is paused and each loop steps it by {@link #LOOP_SECONDS}, so
@@ -49,7 +65,14 @@ import org.wpilib.simulation.SimHooks;
  */
 class RobotSimTest {
     private static final int MODULE_COUNT = 4;
+    /** A tag with room for the robot in front of it. */
+    private static final int X_BUTTON_TAG = 10;
     private static final int DISABLED_LOOPS = 25;
+    /** Enough loops for the simulated cameras to confirm the pose. */
+    private static final int CONFIRM_LOOPS = 15;
+    /** The dashboard value for the oldest vision frame to accept. */
+    private static final NetworkTableEntry VISION_MAX_AGE =
+            NetworkTableInstance.getDefault().getEntry("/Tuning/Vision/MaxAgeSecs");
     private static final double LOOP_SECONDS = 0.02;
     /** Loops that fit inside the timed auto's timeout, with margin (1.2 s of a 2 s auto). */
     private static final int AUTO_LOOPS = (int) Math.round(0.6 * TestAutos.TIMED_SECONDS / LOOP_SECONDS);
@@ -87,6 +110,89 @@ class RobotSimTest {
         Thread.sleep(LOOP_PAUSE_MS);
     }
 
+    /** Turns every camera off (its frames are rejected as too old) or back on, by the dashboard. */
+    private void setCamerasOn(boolean on, RobotContainer container) throws InterruptedException {
+        VISION_MAX_AGE.setDouble(on ? VisionConstants.PARAMS.maxAgeSecs() : -1.0);
+        loops(container, 2);
+    }
+
+    private void loops(RobotContainer container, int count) throws InterruptedException {
+        for (int i = 0; i < count; i++) {
+            loop(container);
+        }
+    }
+
+    /** Holds the driver's X button for a few loops and says if the drive to a tag took the drive. */
+    private boolean holdingXDrivesToATag(RobotContainer container) throws InterruptedException {
+        XboxControllerSim driver = new XboxControllerSim(0);
+        driver.setXButton(true);
+        driver.notifyNewData();
+        loops(container, 3);
+        boolean driving = container.getDrive().getCurrentCommand() instanceof DriveToPose;
+        driver.setXButton(false);
+        driver.notifyNewData();
+        loops(container, 2);
+        assertFalse(
+                container.getDrive().getCurrentCommand() instanceof DriveToPose,
+                "releasing X stops the drive to the tag");
+        return driving;
+    }
+
+    /**
+     * Holds X with the robot 2 m in front of a tag: it must drive only while the cameras have
+     * confirmed the robot's position.
+     */
+    private void checkXButtonNeedsVision(RobotContainer container) throws InterruptedException {
+        Pose3d tag = VisionConstants.FIELD.getTagPose(X_BUTTON_TAG).orElseThrow();
+        Pose2d facingTag = GeometryUtil.poseInFrontOfTag(tag, 2.0, 0.0);
+        DriverStationSim.setRobotMode(RobotMode.TELEOPERATED);
+        DriverStationSim.setEnabled(true);
+        DriverStationSim.notifyNewData();
+
+        setCamerasOn(false, container);
+        CommandScheduler.getInstance().schedule(AutoBuilder.resetOdom(facingTag));
+        loops(container, 2);
+        assertFalse(holdingXDrivesToATag(container), "X before any camera confirmed the position");
+
+        setCamerasOn(true, container);
+        loops(container, CONFIRM_LOOPS);
+        assertTrue(holdingXDrivesToATag(container), "X with the position confirmed");
+
+        // A small move and a turn on the spot, with PathPlanner's own reset: no camera has checked
+        // either new pose. Each is done both ways an auto can: as its first step, which runs when the
+        // auto is scheduled (before the loop, so before that loop's odometry), and as a later step,
+        // which runs inside the scheduler.
+        for (Transform2d change :
+                List.of(
+                        new Transform2d(0.1, 0.0, Rotation2d.ZERO),
+                        new Transform2d(0.0, 0.0, Rotation2d.fromDegrees(5.0)))) {
+            for (boolean firstStep : new boolean[] {true, false}) {
+                setCamerasOn(false, container);
+                Pose2d before = container.getDrive().getPose();
+                Command reset = AutoBuilder.resetOdom(before.transformBy(change));
+                CommandScheduler.getInstance()
+                        .schedule(firstStep ? reset : Commands.waitSeconds(0.0).andThen(reset));
+                loop(container); // the later step resets in here, after the buttons are read
+                String how = "a pose reset by " + change + (firstStep ? ", first step" : ", later step");
+                assertFalse(holdingXDrivesToATag(container), "X after " + how);
+                assertFalse(before.equals(container.getDrive().getPose()), "test setup: " + how);
+
+                setCamerasOn(true, container);
+                loops(container, CONFIRM_LOOPS);
+                assertTrue(holdingXDrivesToATag(container), "X once confirmed after " + how);
+            }
+        }
+
+        setCamerasOn(false, container);
+        loops(container, (int) Math.ceil(TeleopTuning.MAX_VISION_AGE_SECS / LOOP_SECONDS));
+        assertFalse(holdingXDrivesToATag(container), "X with the last confirmation too old");
+        setCamerasOn(true, container);
+
+        DriverStationSim.setEnabled(false);
+        DriverStationSim.notifyNewData();
+        loops(container, 2);
+    }
+
     @Test
     void robotRunsDisabledThenAutonomousAndLogsTheRequiredKeys() throws InterruptedException {
         assertTrue(HAL.initialize());
@@ -100,12 +206,14 @@ class RobotSimTest {
             DriverStationSim.setEnabled(false);
             DriverStationSim.notifyNewData();
 
+            LoggedTunableNumber.setTuningMode(true); // so the test can turn the cameras off
             RobotContainer container = new RobotContainer();
             container.getAutonomousCommand(); // reads the chooser; null when nothing is selected
 
             for (int i = 0; i < DISABLED_LOOPS; i++) {
                 loop(container);
             }
+            checkXButtonNeedsVision(container);
 
             DriverStationSim.setRobotMode(RobotMode.AUTONOMOUS);
             DriverStationSim.setEnabled(true);
@@ -164,6 +272,7 @@ class RobotSimTest {
                                     + "\nkeys that were written:\n"
                                     + String.join("\n", new TreeSet<>(collector.keys)));
         } finally {
+            LoggedTunableNumber.setTuningMode(false);
             CommandScheduler.getInstance().cancelAll();
             Logger.end();
             SimHooks.resumeTiming();
