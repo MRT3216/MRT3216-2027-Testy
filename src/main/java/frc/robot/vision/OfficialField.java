@@ -15,6 +15,7 @@ import org.wpilib.fields.Field;
 import org.wpilib.fields.FieldTag;
 import org.wpilib.fields.Fields;
 import org.wpilib.math.geometry.Pose3d;
+import org.wpilib.math.geometry.Quaternion;
 import org.wpilib.math.geometry.Rotation3d;
 
 /**
@@ -43,6 +44,9 @@ public record OfficialField(Field field, String name, Optional<String> loadError
 
     /** Tags can sit a little outside the field boundary. */
     private static final double OUTSIDE_FIELD_METERS = 0.5;
+
+    /** No tag center is higher than this: catches inches entered as meters. */
+    private static final double MAX_TAG_HEIGHT_METERS = 3.0;
 
     /** Where a layout's positions are measured from. */
     public enum Origin {
@@ -104,6 +108,20 @@ public record OfficialField(Field field, String name, Optional<String> loadError
         for (FieldTag tag : tags) {
             if (!ids.add(tag.getID())) {
                 return Optional.of("tag " + tag.getID() + " is listed twice");
+            }
+            Pose3d pose = tag.getPose();
+            Quaternion q = pose.getRotation().getQuaternion();
+            for (double value :
+                    new double[] {
+                        pose.getX(), pose.getY(), pose.getZ(), q.getW(), q.getX(), q.getY(), q.getZ()
+                    }) {
+                if (!Double.isFinite(value)) {
+                    return Optional.of("tag " + tag.getID() + " has a position or rotation that is not a number");
+                }
+            }
+            if (pose.getZ() <= 0.0 || pose.getZ() > MAX_TAG_HEIGHT_METERS) {
+                return Optional.of(
+                        String.format("tag %d is at a height of %.3f m", tag.getID(), pose.getZ()));
             }
         }
         if (tags.size() != tagCount) {

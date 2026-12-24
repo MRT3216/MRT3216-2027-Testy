@@ -34,9 +34,9 @@ Our WPILib (2027 alpha 7) ends at the 2026 field, so the 2027 field comes from a
 7. Check whether the new field is rotated or mirrored between alliances. `RobotContainer` sets
    `ROTATIONAL`, and PathPlanner has its own setting (see `AllianceFlipUtil` in the lib).
 
-If the file is missing, broken, not named `official-*.json`, or has the wrong tag count, size or
-origin, the code falls back to the built-in 2026 field and keeps vision and drive-to-tag off, on or
-off the field, with a high alert that says what is wrong. Driving still works.
+If the file is missing, broken, not named `official-*.json`, or has the wrong tag count, size,
+origin or tag positions, the code falls back to the built-in 2026 field and keeps vision and
+drive-to-tag off, on or off the field, with a high alert that says what is wrong. Driving still works.
 
 When the code moves to a WPILib version that measures from the field center, this file, the paths and
 the code all change together. Don't convert files for that version.
