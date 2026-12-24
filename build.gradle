@@ -58,6 +58,15 @@ task(replayWatch, type: JavaExec) {
     classpath = sourceSets.main.runtimeClasspath
 }
 
+// Converts an official WPILib field layout measured from the field center (WPILib 2027.1-1.0 beta and
+// later) to the blue corner origin this code uses. See src/main/deploy/apriltags/README.md.
+//     ./gradlew convertField -Pin=2027-game-welded.json -Pout=src/main/deploy/apriltags/official-2027-welded.json
+task(convertField, type: JavaExec) {
+    mainClass = "frc.robot.vision.OfficialField"
+    classpath = sourceSets.main.runtimeClasspath
+    args = [findProperty("in"), findProperty("out")].findAll { it != null }
+}
+
 run {
     standardInput = System.in
 }

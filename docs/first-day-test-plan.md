@@ -55,7 +55,7 @@ memory.
 | Camera names | `VisionConstants.PHOTON_CAMERAS` | `Center_Cam`, `Back_Cam` | Must match the PhotonVision UI names exactly, letter for letter. Add a line per camera for 3 or 4 cameras. |
 | Camera mounts | `VisionConstants.PHOTON_CAMERAS` | Center_Cam = 2025 mount, pitched 5° nose down; Back_Cam = placeholder | Take from CAD, then measure by hand as a cross-check. Check the Center_Cam pitch is intended. Verified with the robot in phase 6. |
 | Limelight | `VisionConstants.LIMELIGHT_ENABLED`, `LIMELIGHT` | Off; mount is a placeholder | Leave off until phase 6. Set the mount here, not in the Limelight UI. |
-| Field layout | `VisionConstants.FIELD_TYPE` | 2026 Rebuilt, welded | Match the tags you will test against. Switch to the 2027 field once WPILib publishes it. |
+| Field layout | `VisionConstants.FIELD_TYPE`, `OFFICIAL_LAYOUT_FILE` | 2026 Rebuilt, welded (built in) | Match the tags you will test against. For the 2027 field, follow the steps in `src/main/deploy/apriltags/README.md`. |
 | Practice tag map | `VisionConstants.PRACTICE_TAG_MAP` | Blank (official layout) | Keep blank on main. For tags at your own measured spots, set it on a practice branch only (see `src/main/deploy/apriltags/README.md`). |
 | Controller serial | `Constants.EXPECTED_SERIAL` | Blank (low alert) | Copied from the first log in phase 1. |
 
@@ -327,7 +327,8 @@ with `Odometry/Robot`, the accepted poses and the tag poses together.
    means recalibrating.
 4. Calibrate with the ChArUco board, at least 100 images (PhotonVision 2027 requires this). Cover
    the corners and edges of the image, tilt the board up to 45°, and vary distance from 0.5 to 3 m.
-5. Set the AprilTag pipeline: 36h11 family, multi-tag on, field layout matching `FIELD_TYPE`. Set
+5. Set the AprilTag pipeline: 36h11 family, multi-tag on, field layout matching the one in the code
+   (`FIELD_TYPE`, or the same `OFFICIAL_LAYOUT_FILE` if one is set). Set
    exposure low (fast) and raise gain until tags are detected at the longest range you need.
 
 **Pass:** mean reprojection error under 0.5 px, with no image above 1 px (delete outliers and

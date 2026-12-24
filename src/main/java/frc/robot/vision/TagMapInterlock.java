@@ -11,10 +11,10 @@ import org.wpilib.fields.Field;
 /**
  * Keeps a practice tag map from steering the robot on a real field. It trips the first time the
  * robot is connected to a field (FMS attached) while a practice map is loaded, or at once when a
- * practice map was set but failed to load (see {@link TagMap#fusionBlocked}), and stays tripped
- * until the code restarts, so a dropped field connection mid-match cannot turn the practice map
- * back on. While tripped, vision poses are dropped ({@link TagMap#gate}) and commands that drive to
- * a tag from the map are disabled.
+ * practice map or an official layout file was set but failed to load (see {@link
+ * TagMap#fusionBlocked}), and stays tripped until the code restarts, so a dropped field connection
+ * mid-match cannot turn the practice map back on. While tripped, vision poses are dropped ({@link
+ * TagMap#gate}) and commands that drive to a tag from the map are disabled.
  */
 public final class TagMapInterlock {
     private final TagMap map;

@@ -27,11 +27,11 @@ import org.mrt3216.lib.util.LoggedTunableNumber;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.CommandScheduler;
 import org.wpilib.command2.Commands;
+import org.wpilib.fields.FieldTag;
 import org.wpilib.hardware.hal.AllianceStationID;
 import org.wpilib.hardware.hal.HAL;
 import org.wpilib.hardware.hal.RobotMode;
 import org.wpilib.math.geometry.Pose2d;
-import org.wpilib.math.geometry.Pose3d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Transform2d;
 import org.wpilib.networktables.NetworkTableEntry;
@@ -65,8 +65,8 @@ import org.wpilib.simulation.XboxControllerSim;
  */
 class RobotSimTest {
     private static final int MODULE_COUNT = 4;
-    /** A tag with room for the robot in front of it. */
-    private static final int X_BUTTON_TAG = 10;
+    /** How far in front of the tag the X-button check starts. */
+    private static final double X_START_METERS = 2.0;
     private static final int DISABLED_LOOPS = 25;
     /** Enough loops for the simulated cameras to confirm the pose. */
     private static final int CONFIRM_LOOPS = 15;
@@ -138,13 +138,41 @@ class RobotSimTest {
         return driving;
     }
 
+    /** A spot on the field, facing a tag, from which X drives straight at that tag. Any season. */
+    private static Pose2d spotFacingATag() {
+        for (FieldTag tag : VisionConstants.FIELD.getTags()) {
+            Pose2d spot = GeometryUtil.poseInFrontOfTag(tag.getPose(), X_START_METERS, 0.0);
+            Pose2d target =
+                    GeometryUtil.poseInFrontOfTag(
+                            tag.getPose(), TeleopTuning.TAG_APPROACH_DISTANCE_METERS, 0.0);
+            boolean drivesToThisTag =
+                    TagApproach.poseInFrontOfNearestTag(
+                                    VisionConstants.FIELD,
+                                    spot,
+                                    TeleopTuning.MAX_TAG_DISTANCE_METERS,
+                                    TeleopTuning.TAG_APPROACH_DISTANCE_METERS,
+                                    TeleopTuning.ROBOT_LENGTH_WITH_BUMPERS_METERS,
+                                    TeleopTuning.ROBOT_WIDTH_WITH_BUMPERS_METERS)
+                            .filter(target::equals)
+                            .isPresent();
+            if (drivesToThisTag
+                    && TagApproach.footprintInsideField(
+                            VisionConstants.FIELD,
+                            spot,
+                            TeleopTuning.ROBOT_LENGTH_WITH_BUMPERS_METERS,
+                            TeleopTuning.ROBOT_WIDTH_WITH_BUMPERS_METERS)) {
+                return spot;
+            }
+        }
+        throw new AssertionError("no tag has room for the robot in front of it");
+    }
+
     /**
      * Holds X with the robot 2 m in front of a tag: it must drive only while the cameras have
      * confirmed the robot's position.
      */
     private void checkXButtonNeedsVision(RobotContainer container) throws InterruptedException {
-        Pose3d tag = VisionConstants.FIELD.getTagPose(X_BUTTON_TAG).orElseThrow();
-        Pose2d facingTag = GeometryUtil.poseInFrontOfTag(tag, 2.0, 0.0);
+        Pose2d facingTag = spotFacingATag();
         DriverStationSim.setRobotMode(RobotMode.TELEOPERATED);
         DriverStationSim.setEnabled(true);
         DriverStationSim.notifyNewData();

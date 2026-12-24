@@ -34,11 +34,11 @@ to [`src/main/deploy/pathplanner/settings.json`](../src/main/deploy/pathplanner/
 | [ ] | Drive / steer gear ratio, wheel size | `TunerConstants.java:90-92` and `settings.json:19-20` (drive ratio, wheel radius) | 6.746 / 12.8, 2 in (0.0508 m) | |
 | [ ] | CAN bus name, CAN FD | `TunerConstants.java:79`, `DriveConstants.java:42` | `Drivetrain`, FD on | |
 | [ ] | Pigeon 2 CAN ID | `TunerConstants.java:97` | 14 | |
-| [ ] | Camera names, exactly as in the PhotonVision UI | `VisionConstants.java:65-80` | `Center_Cam`, `Back_Cam` | |
-| [ ] | Center_Cam mount; pitch is +5° (nose down): intended? | `VisionConstants.java:68-74` | 2025 mount | |
-| [ ] | Back_Cam mount (placeholder) | `VisionConstants.java:76-80` | −10 in x, 12 in z, −15° pitch | |
-| [ ] | Field layout matches the tags you test against | `VisionConstants.java:30` | 2026 Rebuilt, welded | |
-| [ ] | Practice tag map stays blank on main | `VisionConstants.java:42` | `""` | |
+| [ ] | Camera names, exactly as in the PhotonVision UI | `VisionConstants.java:95-110` | `Center_Cam`, `Back_Cam` | |
+| [ ] | Center_Cam mount; pitch is +5° (nose down): intended? | `VisionConstants.java:98-104` | 2025 mount | |
+| [ ] | Back_Cam mount (placeholder) | `VisionConstants.java:106-110` | −10 in x, 12 in z, −15° pitch | |
+| [ ] | Field layout matches the tags you test against | `VisionConstants.java:32` and `:41` | 2026 Rebuilt, welded (built in) | |
+| [ ] | Practice tag map stays blank on main | `VisionConstants.java:72` | `""` | |
 | [ ] | Controller serial (`RobotSerial` in the log metadata) | `Constants.java:30` | `""` (low alert) | |
 
 Where a row names `settings.json` and a Java file, change both: a unit test (`PathPlannerRobotModelTest`)

@@ -3,6 +3,7 @@
 
 package frc.robot.constants;
 
+import frc.robot.vision.OfficialField;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -14,6 +15,7 @@ import org.wpilib.math.geometry.Rotation3d;
 import org.wpilib.math.geometry.Transform3d;
 import org.wpilib.math.geometry.Translation3d;
 import org.wpilib.math.util.Units;
+import org.wpilib.system.Filesystem;
 
 /**
  * Testy's cameras. Testy runs two or four PhotonVision cameras, plus an optional Limelight so the
@@ -24,13 +26,41 @@ public final class VisionConstants {
     private VisionConstants() {}
 
     /**
-     * AprilTag layout: welded or AndyMark, whichever the event uses. Change to the 2027 field once
-     * WPILib publishes it.
+     * The official field built into WPILib: welded or AndyMark, whichever the event uses. Our WPILib
+     * version ends at 2026; load a newer field with {@link #OFFICIAL_LAYOUT_FILE}.
      */
     public static final Fields FIELD_TYPE = Fields.FRC_2026_REBUILT_WELDED;
 
-    /** The official layout for {@link #FIELD_TYPE}. */
-    public static final Field FIELD = Field.loadField(FIELD_TYPE);
+    /**
+     * Official layout file, for a field our WPILib version does not have: a file name under {@code
+     * src/main/deploy/apriltags/}, for example {@code "official-2027-welded.json"}, or blank for
+     * {@link #FIELD_TYPE}. Convert WPILib's file with {@code ./gradlew convertField} first; the
+     * README in that folder has the steps. If the file is missing or wrong, vision stays off and a
+     * high alert says why.
+     */
+    public static final String OFFICIAL_LAYOUT_FILE = "";
+
+    /**
+     * How many tags the official field has, and its size in meters. Type these from the game manual
+     * or field drawings, not from the layout file: they are there to catch a wrong file.
+     */
+    public static final int OFFICIAL_TAG_COUNT = 32;
+
+    public static final double OFFICIAL_LENGTH_METERS = 16.541;
+    public static final double OFFICIAL_WIDTH_METERS = 8.069;
+
+    /** The official layout: {@link #OFFICIAL_LAYOUT_FILE} if set, else {@link #FIELD_TYPE}. */
+    public static final OfficialField OFFICIAL =
+            OfficialField.load(
+                    OFFICIAL_LAYOUT_FILE,
+                    () -> Filesystem.getDeployDirectory().toPath(),
+                    FIELD_TYPE,
+                    OFFICIAL_TAG_COUNT,
+                    OFFICIAL_LENGTH_METERS,
+                    OFFICIAL_WIDTH_METERS);
+
+    /** The official field, measured from the right corner of the blue wall. */
+    public static final Field FIELD = OFFICIAL.field();
 
     /**
      * Practice-field tag map: a file name under {@code src/main/deploy/apriltags/}, for example
