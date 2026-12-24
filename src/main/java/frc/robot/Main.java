@@ -10,6 +10,10 @@ public final class Main {
     private Main() {}
 
     public static void main(String... args) {
+        // TRIAL branch: alpha 7 keeps v3 commands running while the robot is disabled.
+        if (RobotBase.isReal()) {
+            throw new IllegalStateException("The Commands v3 trial is for simulation only.");
+        }
         RobotBase.startRobot(Robot::new);
     }
 }

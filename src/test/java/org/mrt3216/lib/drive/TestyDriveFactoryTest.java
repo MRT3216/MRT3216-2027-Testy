@@ -21,7 +21,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.mrt3216.lib.robot.RobotMode;
-import org.wpilib.command2.CommandScheduler;
 import org.wpilib.driverstation.RobotState;
 import org.wpilib.hardware.hal.HAL;
 import org.wpilib.math.kinematics.ChassisVelocities;
@@ -75,21 +74,17 @@ class TestyDriveFactoryTest {
     void modulesAreBuiltFrontLeftFrontRightBackLeftBackRight() {
         RecordingParts parts = new RecordingParts();
         SwerveDrive drive = DriveFactory.build(CONFIG, parts);
-        try {
-            assertEquals(4, parts.modules.size());
-            assertSame(TunerConstants.FrontLeft, parts.modules.get(0));
-            assertSame(TunerConstants.FrontRight, parts.modules.get(1));
-            assertSame(TunerConstants.BackLeft, parts.modules.get(2));
-            assertSame(TunerConstants.BackRight, parts.modules.get(3));
+        assertEquals(4, parts.modules.size());
+        assertSame(TunerConstants.FrontLeft, parts.modules.get(0));
+        assertSame(TunerConstants.FrontRight, parts.modules.get(1));
+        assertSame(TunerConstants.BackLeft, parts.modules.get(2));
+        assertSame(TunerConstants.BackRight, parts.modules.get(3));
 
-            // The Tuner X names must also match the corners: +x is forward, +y is left.
-            assertCorner(parts, 0, 1, 1);
-            assertCorner(parts, 1, 1, -1);
-            assertCorner(parts, 2, -1, 1);
-            assertCorner(parts, 3, -1, -1);
-        } finally {
-            CommandScheduler.getInstance().unregisterSubsystem(drive);
-        }
+        // The Tuner X names must also match the corners: +x is forward, +y is left.
+        assertCorner(parts, 0, 1, 1);
+        assertCorner(parts, 1, 1, -1);
+        assertCorner(parts, 2, -1, 1);
+        assertCorner(parts, 3, -1, -1);
     }
 
     private static void assertCorner(RecordingParts parts, int module, int xSign, int ySign) {
@@ -157,7 +152,6 @@ class TestyDriveFactoryTest {
         } finally {
             DriverStationSim.setEnabled(false);
             DriverStationSim.notifyNewData();
-            CommandScheduler.getInstance().unregisterSubsystem(drive);
         }
     }
 

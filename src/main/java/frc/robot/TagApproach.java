@@ -7,8 +7,7 @@ import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import org.mrt3216.lib.util.GeometryUtil;
-import org.wpilib.command2.Command;
-import org.wpilib.command2.Commands;
+import org.wpilib.command3.Command;
 import org.wpilib.fields.Field;
 import org.wpilib.fields.FieldTag;
 import org.wpilib.math.geometry.Pose2d;
@@ -97,7 +96,7 @@ final class TagApproach {
 
     /**
      * The X-button command: picks the target once, when it starts, and drives to that fixed pose.
-     * With no valid target it is a no-op that takes no subsystem, so the current drive command keeps
+     * With no valid target it is a no-op that takes no mechanism, so the current drive command keeps
      * running. Bind it with {@code whileTrue}: releasing the button cancels the drive.
      *
      * @param chooseTarget called once per press
@@ -105,6 +104,7 @@ final class TagApproach {
      */
     static Command latchedApproach(
             Supplier<Optional<Pose2d>> chooseTarget, Function<Pose2d, Command> driveTo) {
-        return Commands.deferredProxy(() -> chooseTarget.get().map(driveTo).orElseGet(Commands::none));
+        return Command.noRequirements(co -> chooseTarget.get().map(driveTo).ifPresent(co::await))
+                .named("Drive To Tag");
     }
 }

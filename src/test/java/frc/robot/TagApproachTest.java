@@ -18,11 +18,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.wpilib.command2.Command;
-import org.wpilib.command2.CommandScheduler;
-import org.wpilib.command2.Commands;
-import org.wpilib.command2.SubsystemBase;
-import org.wpilib.command2.button.Trigger;
+import org.wpilib.command3.Command;
+import org.wpilib.command3.Mechanism;
+import org.wpilib.command3.Scheduler;
+import org.wpilib.command3.Trigger;
 import org.wpilib.fields.Field;
 import org.wpilib.fields.FieldTag;
 import org.wpilib.hardware.hal.HAL;
@@ -162,7 +161,7 @@ class TagApproachTest {
                     frc.robot.constants.VisionConstants.FIELD,
                     "official");
 
-    private static final class FakeDrive extends SubsystemBase {}
+    private static final class FakeDrive implements Mechanism {}
 
     private final AtomicBoolean xHeld = new AtomicBoolean(false);
     private final AtomicBoolean fms = new AtomicBoolean(false);
@@ -172,13 +171,13 @@ class TagApproachTest {
     private FakeDrive drive;
     private Command teleop;
 
-    private CommandScheduler bind() {
+    private Scheduler bind() {
         assertTrue(HAL.initialize());
         DriverStationSim.setEnabled(true);
         DriverStationSim.notifyNewData();
-        CommandScheduler scheduler = CommandScheduler.getInstance();
+        Scheduler scheduler = Scheduler.getDefault();
         drive = new FakeDrive();
-        teleop = Commands.idle(drive).ignoringDisable(true);
+        teleop = drive.idle();
         drive.setDefaultCommand(teleop);
         TagMapInterlock interlock = new TagMapInterlock(PRACTICE, fms::get);
         interlock
@@ -190,38 +189,34 @@ class TagApproachTest {
                                     return nextTarget.get();
                                 },
                                 target ->
-                                        Commands.run(() -> driveTargets.add(target), drive)
-                                                .ignoringDisable(true)));
+                                        drive.runRepeatedly(() -> driveTargets.add(target)).named("Approach")));
         scheduler.run();
-        assertTrue(teleop.isScheduled(), "teleop drive runs by default");
+        assertTrue(scheduler.isRunning(teleop), "teleop drive runs by default");
         return scheduler;
     }
 
     @AfterEach
     void clearScheduler() {
-        CommandScheduler.getInstance().cancelAll();
-        CommandScheduler.getInstance().getActiveButtonLoop().clear();
-        if (drive != null) {
-            CommandScheduler.getInstance().unregisterSubsystem(drive);
-        }
+        Scheduler.getDefault().cancelAll();
+        Scheduler.getDefault().getDefaultEventLoop().clear();
         DriverStationSim.setEnabled(false);
         DriverStationSim.notifyNewData();
     }
 
     @Test
     void noValidTargetLeavesTheTeleopDriveRunning() {
-        CommandScheduler scheduler = bind();
+        Scheduler scheduler = bind();
         xHeld.set(true);
         scheduler.run();
         scheduler.run();
         assertEquals(1, targetCalls.get());
-        assertTrue(teleop.isScheduled(), "X with no tag in range does not take the drive");
+        assertTrue(scheduler.isRunning(teleop), "X with no tag in range does not take the drive");
         assertTrue(driveTargets.isEmpty());
     }
 
     @Test
     void heldXDrivesToTheTargetChosenAtThePressThenReleasesTheDrive() {
-        CommandScheduler scheduler = bind();
+        Scheduler scheduler = bind();
         Pose2d first = new Pose2d(4.0, 4.0, Rotation2d.PI);
         nextTarget.set(Optional.of(first));
         xHeld.set(true);
@@ -231,14 +226,14 @@ class TagApproachTest {
             scheduler.run();
         }
         assertEquals(1, targetCalls.get(), "the target is chosen once per press");
-        assertFalse(teleop.isScheduled(), "the approach has the drive");
+        assertFalse(scheduler.isRunning(teleop), "the approach has the drive");
         assertFalse(driveTargets.isEmpty());
         assertTrue(driveTargets.stream().allMatch(first::equals), "the target stays fixed while held");
 
         xHeld.set(false);
         scheduler.run();
         scheduler.run();
-        assertTrue(teleop.isScheduled(), "releasing X gives the drive back to teleop");
+        assertTrue(scheduler.isRunning(teleop), "releasing X gives the drive back to teleop");
         int afterRelease = driveTargets.size();
         scheduler.run();
         assertEquals(afterRelease, driveTargets.size(), "the approach stopped");
@@ -247,17 +242,17 @@ class TagApproachTest {
     @Test
     void trippingTheTagMapInterlockCancelsAHeldApproach() {
         assertTrue(PRACTICE.practice(), () -> PRACTICE.loadError().orElse(""));
-        CommandScheduler scheduler = bind();
+        Scheduler scheduler = bind();
         nextTarget.set(Optional.of(new Pose2d(4.0, 4.0, Rotation2d.PI)));
         xHeld.set(true);
         scheduler.run();
         scheduler.run();
-        assertFalse(teleop.isScheduled());
+        assertFalse(scheduler.isRunning(teleop));
 
         fms.set(true);
         scheduler.run();
         scheduler.run();
-        assertTrue(teleop.isScheduled(), "the interlock cancels the approach while X is held");
+        assertTrue(scheduler.isRunning(teleop), "the interlock cancels the approach while X is held");
         int afterTrip = driveTargets.size();
         scheduler.run();
         assertEquals(afterTrip, driveTargets.size());

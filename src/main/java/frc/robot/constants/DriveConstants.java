@@ -46,6 +46,16 @@ public final class DriveConstants {
 
     public static final PIDConstants PATH_ROTATION_PID = new PIDConstants(7.0, 0.0, 0.0);
 
+    /**
+     * TRIAL: BLine gains, set in simulation, not on a robot. BLine has no motion profile: it brakes
+     * at {@code kP * speed}, so translation kP times the path's top speed must stay under its
+     * acceleration limit ({@code deploy/autos/config.json}) or the robot overshoots the end.
+     */
+    public static final double PATH_TRANSLATION_KP = 3.0;
+
+    public static final double PATH_ROTATION_KP = 3.0;
+    public static final double PATH_CROSS_TRACK_KP = 2.0;
+
     /** Teleop joystick settings: deadband 0.1 as on the 2025 robot. */
     public static final DriveCommands.TeleopConfig TELEOP = DriveCommands.TeleopConfig.defaults();
 
