@@ -4,8 +4,11 @@ Robot code for **Testy**, FRC Team 3216's swerve test robot: a drive base with c
 test vision and autos on the 2027 control system (Systemcore) before the competition robot exists.
 The competition robot's repo starts from this one.
 
-- WPILib **2027.0.0-alpha-7**, Java 25, Commands v2
-- AdvantageKit logging and replay, Phoenix 6 swerve, PathPlanner, PhotonVision (+ optional
+> **Beta branch, simulation only.** This branch is on the WPILib beta, Commands v3 and BLine, and `Main`
+> refuses to start on a real robot. `lib/docs/wpilib-beta.md` says what changed and what it waits for.
+
+- WPILib **2027.1-1.0-beta**, Java 25, Commands v3
+- AdvantageKit logging and replay, Phoenix 6 swerve, BLine, PhotonVision (+ optional
   Limelight for comparison)
 - Shared code (drive, vision, autos, utilities) comes from [MRT3216-Lib](https://github.com/MRT3216/MRT3216-Lib) in the
   `lib/` submodule
@@ -28,9 +31,10 @@ The full submodule cheat sheet (pulling, updating the lib, changing lib code) is
 |---|---|
 | `src/main/java/frc/robot/RobotContainer.java` | Picks real, sim or replay hardware; button bindings; auto chooser |
 | `src/main/java/frc/robot/generated/TunerConstants.java` | Swerve CAN IDs, offsets, gear ratios, gains (Tuner X format) |
-| `src/main/java/frc/robot/constants/DriveConstants.java` | Motor type, mass, MOI, PathPlanner gains |
+| `src/main/java/frc/robot/constants/DriveConstants.java` | Motor type, path-following gains |
 | `src/main/java/frc/robot/constants/VisionConstants.java` | Cameras, field layout, allowed tags, vision trust values |
-| `src/main/deploy/pathplanner/` | PathPlanner paths and autos (make them in the PathPlanner app) |
+| `src/main/java/frc/robot/auto/TestAutos.java` | The autos |
+| `src/main/deploy/autos/` | BLine paths and their speed limits |
 | `lib/` | MRT3216-Lib |
 
 ## Controls (driver, port 0)
@@ -70,9 +74,8 @@ The full tuning procedure (calibration, mount check, measuring the trust values,
 in the 2027 vision review doc.
 
 **The 2027 field.** Our WPILib version ends at the 2026 field. To load the official 2027 layout, follow
-the steps in [`src/main/deploy/apriltags/README.md`](src/main/deploy/apriltags/README.md): convert
-WPILib's file (`./gradlew convertField`), then set `VisionConstants.OFFICIAL_LAYOUT_FILE` and the
-expected tag count and field size. If the file is wrong, vision stays off and a high alert says why.
+the steps in [`src/main/deploy/apriltags/README.md`](src/main/deploy/apriltags/README.md): copy WPILib's
+file there as it is, then set `VisionConstants.OFFICIAL_LAYOUT_FILE` and the expected tag count and field size. If the file is wrong, vision stays off and a high alert says why.
 
 **Practice tag maps.** On our own practice field, set `VisionConstants.PRACTICE_TAG_MAP` to a map
 file in `src/main/deploy/apriltags/` (see the README there), on a practice branch only. If the robot
@@ -90,38 +93,31 @@ mass, module positions and bumper size come from CAD, not guesses.
 
 These were carried over from the 2025 Testy code or are placeholders:
 
-- **Drive motors:** Kraken X60 assumed (`DriveConstants.DRIVE_MOTOR`). Affects sim and PathPlanner only.
+- **Drive motors:** Kraken X60 assumed (`DriveConstants.DRIVE_MOTOR`). Affects sim only.
 - **CAN bus:** devices on a CANivore named `Drivetrain` (as in 2025). If the swerve moves to a
   Systemcore CAN port, change `kCANBus` in `TunerConstants` and set `DriveConstants.CAN_FD` to match.
 - **Encoder offsets and inverts:** from 2025. Re-run Tuner X if modules were rebuilt.
-- **Mass and MOI:** template placeholders until Testy is weighed.
 - **Cameras:** names and mounts are placeholders except Center_Cam's 2025 mount.
 
 ## Testing autos
 
-Autos are made in the **PathPlanner** app (open this repo's folder in it); paths and autos are
-saved under `src/main/deploy/pathplanner/`. The starter autos are in the "Testing" folder and all
-start in the blue alliance zone, facing away from the driver station. Each one resets the robot
-pose to its start, so on a practice floor you only need about 3 m x 2 m clear in front of and to
-the left of the robot.
+Autos are written in code (`TestAutos`), and their paths are **BLine** files in
+`src/main/deploy/autos/paths/`, drawn in the BLine editor from the blue corner. Load them with
+`BLinePaths.load("name")`, which turns them into WPILib's field coordinates. They start in the blue
+alliance zone, facing away from the driver station. Each path auto resets the robot pose to its
+start, so on a practice floor you only need about 3 m x 2 m clear in front of and to the left of the
+robot.
 
 | Auto | What it checks |
 |---|---|
 | Test - Drive Forward (timed, no path) | Drives 1 m/s forward for 2 s. No path, odometry or vision: try it first |
-| Test - Drive Forward 2m | Straight 2 m path at up to 2 m/s |
-| Test - Out and Back | 2 m out, 2 m back; should end on the start mark |
-| Test - S Curve | 2 m forward, 1.5 m left, turning to face left while driving |
-| Test - S Curve and Back | The S curve and back to the start |
-| ... (return check) | Same auto, and logs under `Auto/ReturnCheck` how far odometry says it ended from the start |
+| Test - S Curve and Back (return check) | 2 m forward, 1.5 m left, turning to face left while driving, then back. Logs under `Auto/ReturnCheck` how far odometry says it ended from the start |
 
 For a return check, tape the start spot on the floor. `Auto/ReturnCheck/ErrorMeters` is the
 path-following error as odometry sees it; the tape-to-robot distance after the run is odometry
-drift. Path gains are `PATH_TRANSLATION_PID` and `PATH_ROTATION_PID` in `DriveConstants`.
-
-`src/main/deploy/pathplanner/settings.json` holds Testy's size and drivetrain for the PathPlanner
-app only (the robot code builds its own config from `DriveConstants`). Bumper size is a guess
-(0.84 m square): confirm it. A unit test loads every path and auto, so a broken or renamed path
-fails the build.
+drift. Path gains are `PATH_TRANSLATION_KP`, `PATH_ROTATION_KP` and `PATH_CROSS_TRACK_KP` in
+`DriveConstants`; speed limits are in `src/main/deploy/autos/config.json`. A unit test loads every
+path, so a broken path fails the build.
 
 ## Running
 

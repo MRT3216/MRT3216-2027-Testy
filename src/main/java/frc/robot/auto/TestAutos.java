@@ -3,12 +3,15 @@
 
 package frc.robot.auto;
 
-import com.pathplanner.lib.commands.PathPlannerAuto;
+import static org.wpilib.units.Units.Seconds;
+
+import bline.commands.FollowPath;
+import bline.path.Path;
 import org.littletonrobotics.junction.Logger;
+import org.mrt3216.lib.auto.BLinePaths;
 import org.mrt3216.lib.drive.SwerveDrive;
 import org.mrt3216.lib.util.AllianceFlipUtil;
-import org.wpilib.command2.Command;
-import org.wpilib.command2.Commands;
+import org.wpilib.command3.Command;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Transform2d;
 import org.wpilib.math.kinematics.ChassisVelocities;
@@ -16,9 +19,7 @@ import org.wpilib.math.kinematics.ChassisVelocities;
 /**
  * Starter autos for checking Testy's drive, odometry and path following.
  *
- * <p>The PathPlanner autos themselves are in {@code deploy/pathplanner/autos} (folder "Testing")
- * and show up in the chooser on their own. This class adds the autos that are easier to write in
- * code.
+ * <p>Paths are BLine files in {@code deploy/autos/paths}; every auto is written here.
  */
 public final class TestAutos {
     private TestAutos() {}
@@ -35,42 +36,42 @@ public final class TestAutos {
      * try first, and the fallback if path following misbehaves.
      */
     public static Command driveForwardTimed(SwerveDrive drive) {
-        return Commands.run(
-                        () -> drive.runVelocity(new ChassisVelocities(TIMED_SPEED_METERS_PER_SEC, 0.0, 0.0)),
-                        drive)
-                .withTimeout(TIMED_SECONDS)
-                .finallyDo(drive::stop)
-                .withName("Test - Drive Forward (timed, no path)");
+        ChassisVelocities forward = new ChassisVelocities(TIMED_SPEED_METERS_PER_SEC, 0.0, 0.0);
+        return drive.runRepeatedly(() -> drive.runVelocity(forward))
+                .whenCanceled(drive::stop)
+                .named("Drive Forward")
+                .withTimeout(Seconds.of(TIMED_SECONDS));
     }
 
     /**
-     * Runs a PathPlanner auto that ends where it starts, and logs where the robot thinks it ended
-     * relative to the start, under {@code Auto/ReturnCheck}.
+     * Drives the S curve out and back, and logs where the robot thinks it ended relative to the
+     * start, under {@code Auto/ReturnCheck}.
      *
      * <p>That is the path-following error as odometry sees it. For odometry drift, also mark the
      * start on the floor with tape and measure how far the real robot ends from it: the two
      * numbers together separate "the controller did not get there" from "odometry is wrong".
      */
-    public static Command returnToStartCheck(SwerveDrive drive, String autoName) {
-        PathPlannerAuto auto = new PathPlannerAuto(autoName);
-        // PathPlanner keeps the starting pose on the blue side; flip it the same way the auto does.
-        Pose2d blueStart = auto.getStartingPose();
-        return auto.finallyDo(
-                        interrupted -> {
-                            if (blueStart == null) {
-                                // The auto file failed to load (PathPlanner already reported it).
-                                return;
-                            }
-                            Pose2d start = AllianceFlipUtil.apply(blueStart);
-                            Transform2d error = drive.getPose().minus(start);
-                            Logger.recordOutput("Auto/ReturnCheck/StartPose", start);
-                            Logger.recordOutput("Auto/ReturnCheck/EndPose", drive.getPose());
-                            Logger.recordOutput(
-                                    "Auto/ReturnCheck/ErrorMeters", error.getTranslation().getNorm());
-                            Logger.recordOutput(
-                                    "Auto/ReturnCheck/ErrorDegrees", error.getRotation().getDegrees());
-                            Logger.recordOutput("Auto/ReturnCheck/Interrupted", interrupted);
+    public static Command sCurveAndBack(SwerveDrive drive, FollowPath.Builder paths) {
+        Path out = BLinePaths.load("S Curve");
+        Path back = BLinePaths.load("S Curve Return");
+        return drive.run(
+                        co -> {
+                            co.await(paths.build(out).withPoseReset());
+                            co.await(paths.build(back));
+                            logReturnCheck(drive, out, false);
                         })
-                .withName(autoName + " (return check)");
+                .whenCanceled(() -> logReturnCheck(drive, out, true))
+                .named("Test - S Curve and Back (return check)");
+    }
+
+    private static void logReturnCheck(SwerveDrive drive, Path out, boolean interrupted) {
+        // The file keeps the starting pose on the blue side; flip it the same way the path does.
+        Pose2d start = AllianceFlipUtil.apply(out.getAuthoredStartPose().orElseThrow());
+        Transform2d error = drive.getPose().minus(start);
+        Logger.recordOutput("Auto/ReturnCheck/StartPose", start);
+        Logger.recordOutput("Auto/ReturnCheck/EndPose", drive.getPose());
+        Logger.recordOutput("Auto/ReturnCheck/ErrorMeters", error.getTranslation().getNorm());
+        Logger.recordOutput("Auto/ReturnCheck/ErrorDegrees", error.getRotation().getDegrees());
+        Logger.recordOutput("Auto/ReturnCheck/Interrupted", interrupted);
     }
 }

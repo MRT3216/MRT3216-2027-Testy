@@ -14,7 +14,7 @@ import org.wpilib.fields.Fields;
 import org.wpilib.math.geometry.Rotation3d;
 import org.wpilib.math.geometry.Transform3d;
 import org.wpilib.math.geometry.Translation3d;
-import org.wpilib.math.util.Units;
+import org.wpilib.math.util.UnitConversions;
 import org.wpilib.system.Filesystem;
 
 /**
@@ -34,9 +34,8 @@ public final class VisionConstants {
     /**
      * Official layout file, for a field our WPILib version does not have: a file name under {@code
      * src/main/deploy/apriltags/}, for example {@code "official-2027-welded.json"}, or blank for
-     * {@link #FIELD_TYPE}. Convert WPILib's file with {@code ./gradlew convertField} first; the
-     * README in that folder has the steps. If the file is missing or wrong, vision stays off and a
-     * high alert says why.
+     * {@link #FIELD_TYPE}. Use WPILib's file as it is; the README in that folder has the steps. If the
+     * file is missing or wrong, vision stays off and a high alert says why.
      */
     public static final String OFFICIAL_LAYOUT_FILE = "";
 
@@ -59,7 +58,7 @@ public final class VisionConstants {
                     OFFICIAL_LENGTH_METERS,
                     OFFICIAL_WIDTH_METERS);
 
-    /** The official field, measured from the right corner of the blue wall. */
+    /** The official field, measured from its center, with +X toward the blue wall. */
     public static final Field FIELD = OFFICIAL.field();
 
     /**
@@ -98,16 +97,16 @@ public final class VisionConstants {
                             "Center_Cam",
                             new Transform3d(
                                     new Translation3d(
-                                            Units.inchesToMeters(-0.3225),
-                                            Units.inchesToMeters(4.4432),
-                                            Units.inchesToMeters(12.6533)),
-                                    new Rotation3d(0.0, Units.degreesToRadians(5.0), Units.degreesToRadians(-5.0)))),
+                                            UnitConversions.inchesToMeters(-0.3225),
+                                            UnitConversions.inchesToMeters(4.4432),
+                                            UnitConversions.inchesToMeters(12.6533)),
+                                    new Rotation3d(0.0, UnitConversions.degreesToRadians(5.0), UnitConversions.degreesToRadians(-5.0)))),
                     new CameraConfig(
                             "Back_Cam",
                             new Transform3d(
                                     new Translation3d(
-                                            Units.inchesToMeters(-10.0), 0.0, Units.inchesToMeters(12.0)),
-                                    new Rotation3d(0.0, Units.degreesToRadians(-15.0), Math.PI))));
+                                            UnitConversions.inchesToMeters(-10.0), 0.0, UnitConversions.inchesToMeters(12.0)),
+                                    new Rotation3d(0.0, UnitConversions.degreesToRadians(-15.0), Math.PI))));
 
     /** Set true when the Limelight is mounted, to log it next to the PhotonVision cameras. */
     public static final boolean LIMELIGHT_ENABLED = false;
@@ -125,10 +124,10 @@ public final class VisionConstants {
                             "limelight",
                             new Transform3d(
                                     new Translation3d(
-                                            Units.inchesToMeters(-0.3225),
-                                            Units.inchesToMeters(-4.0),
-                                            Units.inchesToMeters(12.6533)),
-                                    new Rotation3d(0.0, Units.degreesToRadians(5.0), 0.0)))
+                                            UnitConversions.inchesToMeters(-0.3225),
+                                            UnitConversions.inchesToMeters(-4.0),
+                                            UnitConversions.inchesToMeters(12.6533)),
+                                    new Rotation3d(0.0, UnitConversions.degreesToRadians(5.0), 0.0)))
                     .withLogOnly(true);
 
     /** Every camera in the order the vision subsystem uses: PhotonVision first, then Limelight. */

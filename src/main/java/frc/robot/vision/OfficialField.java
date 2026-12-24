@@ -3,8 +3,6 @@
 
 package frc.robot.vision;
 
-import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.List;
@@ -16,7 +14,6 @@ import org.wpilib.fields.FieldTag;
 import org.wpilib.fields.Fields;
 import org.wpilib.math.geometry.Pose3d;
 import org.wpilib.math.geometry.Quaternion;
-import org.wpilib.math.geometry.Rotation3d;
 
 /**
  * The season's official field: one built into WPILib, or its official layout file saved under
@@ -24,12 +21,10 @@ import org.wpilib.math.geometry.Rotation3d;
  * practice map ({@link TagMap}), an official layout is trusted on a real field, so a file is checked
  * before it is used.
  *
- * <p><b>Origin.</b> This robot's code, its PathPlanner paths and WPILib up to 2027 alpha 8 measure
- * from the right corner of the blue wall, with +X away from the blue drivers. From the 2027.1-1.0
- * beta, WPILib's files measure from the center of the field, with +X toward the blue drivers. The
- * file does not say which it uses, so {@link #originOf} works it out from where the tags are.
- * {@link #load} refuses a centered file; convert it once with {@code ./gradlew convertField}, and
- * give the converted file to the cameras too.
+ * <p><b>Origin.</b> This robot's code and WPILib's files, from the 2027.1-1.0 beta, measure from the
+ * center of the field, with +X toward the blue drivers. Older files measure from the right corner of
+ * the blue wall, with +X away from them. The file does not say which it uses, so {@link #originOf}
+ * works it out from where the tags are, and {@link #load} refuses a file measured from the corner.
  *
  * @param field the official layout, or the built-in one when the file could not be used
  * @param name the layout's name, for the log
@@ -50,9 +45,9 @@ public record OfficialField(Field field, String name, Optional<String> loadError
 
     /** Where a layout's positions are measured from. */
     public enum Origin {
-        /** The right corner of the blue alliance wall. What this robot's code uses. */
+        /** The right corner of the blue alliance wall. WPILib up to 2027 alpha 8. */
         BLUE_CORNER,
-        /** The center of the field, +X toward the blue wall. WPILib 2027.1-1.0 beta and later. */
+        /** The center of the field, +X toward the blue wall. What this robot's code uses. */
         FIELD_CENTER,
         /** The tags fit neither, or both. */
         UNKNOWN
@@ -136,11 +131,11 @@ public record OfficialField(Field field, String name, Optional<String> loadError
                             field.getFieldLength(), field.getFieldWidth(), lengthMeters, widthMeters));
         }
         return switch (originOf(field)) {
-            case BLUE_CORNER -> Optional.empty();
-            case FIELD_CENTER ->
+            case FIELD_CENTER -> Optional.empty();
+            case BLUE_CORNER ->
                     Optional.of(
-                            "it is measured from the center of the field. Convert it with"
-                                    + " ./gradlew convertField");
+                            "it is measured from the corner of the field, like files from before the"
+                                    + " 2027.1-1.0 beta. Download WPILib's current file");
             case UNKNOWN -> Optional.of("its tags do not fit on the field");
         };
     }
@@ -166,65 +161,5 @@ public record OfficialField(Field field, String name, Optional<String> loadError
 
     private static boolean within(double value, double min, double max) {
         return value >= min - OUTSIDE_FIELD_METERS && value <= max + OUTSIDE_FIELD_METERS;
-    }
-
-    /**
-     * The same field measured from the blue corner: a half turn about the field center, the reverse
-     * of the change WPILib describes in {@code fields/README.md}.
-     */
-    public static Field toBlueCorner(Field centered) {
-        if (originOf(centered) != Origin.FIELD_CENTER) {
-            throw new IllegalArgumentException(
-                    "not a field-center layout: its origin looks like " + originOf(centered));
-        }
-        double halfLength = centered.getFieldLength() / 2.0;
-        double halfWidth = centered.getFieldWidth() / 2.0;
-        Rotation3d halfTurn = new Rotation3d(0.0, 0.0, Math.PI);
-        List<FieldTag> tags =
-                centered.getTags().stream()
-                        .map(
-                                tag -> {
-                                    Pose3d pose = tag.getPose();
-                                    return new FieldTag(
-                                            tag.getID(),
-                                            new Pose3d(
-                                                    halfLength - pose.getX(),
-                                                    halfWidth - pose.getY(),
-                                                    pose.getZ(),
-                                                    pose.getRotation().rotateBy(halfTurn)));
-                                })
-                        .toList();
-        // No field image: it is drawn for the centered layout, and nothing on the robot uses it.
-        return new Field(
-                centered.getName() + " (blue corner origin)",
-                centered.season,
-                centered.game,
-                null,
-                centered.getFieldLength(),
-                centered.getFieldWidth(),
-                centered.program,
-                tags);
-    }
-
-    /**
-     * Converts a layout file: {@code ./gradlew convertField -Pin=<WPILib file> -Pout=<new file>}.
-     * Refuses a file that is not measured from the field center, or an output that already exists.
-     */
-    public static void main(String[] args) throws IOException {
-        if (args.length != 2) {
-            throw new IllegalArgumentException("Usage: <WPILib layout file> <new file>");
-        }
-        Path out = Path.of(args[1]);
-        if (Files.exists(out)) {
-            throw new IllegalArgumentException(out + " already exists");
-        }
-        Field converted = toBlueCorner(Field.loadFromFile(Path.of(args[0])));
-        converted.serialize(out);
-        System.out.printf(
-                "Wrote %s: %d tags, field %.3f x %.3f m, measured from the blue corner.%n",
-                out,
-                converted.getTags().size(),
-                converted.getFieldLength(),
-                converted.getFieldWidth());
     }
 }

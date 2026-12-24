@@ -46,8 +46,9 @@ class TagMapTest {
         assertEquals(3, map.field().getTags().size());
         assertEquals(6.0, map.field().getFieldLength(), 1e-9);
         assertEquals(4.0, map.field().getFieldWidth(), 1e-9);
-        // Tag 3 faces back toward the origin wall (yaw 180 degrees).
-        double yaw = map.field().getTagPose(3).orElseThrow().getRotation().getZ();
+        // Tag 1 is on the +X wall and faces the other one (yaw 180 degrees).
+        assertEquals(3.0, map.field().getTagPose(1).orElseThrow().getX(), 1e-9);
+        double yaw = map.field().getTagPose(1).orElseThrow().getRotation().getZ();
         assertEquals(Math.PI, Math.abs(yaw), 1e-9);
     }
 
@@ -111,6 +112,19 @@ class TagMapTest {
         TagMap map = TagMap.load("empty.json", deploy, OFFICIAL, "official");
         assertSame(OFFICIAL, map.field());
         assertTrue(map.loadError().isPresent());
+    }
+
+    @Test
+    void mapMeasuredFromACornerFallsBackToTheOfficialMap(@TempDir Path deploy) throws IOException {
+        Files.createDirectories(deploy.resolve(TagMap.FOLDER));
+        String centered = Files.readString(DEPLOY.resolve(TagMap.FOLDER).resolve("practice-example.json"));
+        // The +X wall of a 6 m long area, measured from a corner: x = 6, outside a centered area.
+        String corner = centered.replace("\"x\": 3.0", "\"x\": 6.0").replace("\"x\": -3.0", "\"x\": 0.0");
+        Files.writeString(deploy.resolve(TagMap.FOLDER).resolve("corner.json"), corner.replace("-1.0", "3.0"));
+        TagMap map = TagMap.load("corner.json", deploy, OFFICIAL, "official");
+        assertSame(OFFICIAL, map.field());
+        assertTrue(map.loadError().orElse("").contains("corner"), map.loadError().orElse("no error"));
+        assertTrue(map.fusionBlocked(false));
     }
 
     @Test
