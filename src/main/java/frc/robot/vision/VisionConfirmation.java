@@ -25,8 +25,8 @@ import org.wpilib.math.numbers.N3;
  * <p>Resetting the pose (an auto's starting pose, or the heading button) also throws the
  * confirmation away, and only a frame captured after the reset can confirm the new pose. The drive
  * does not announce a reset, but its pose history is empty from the reset until the next odometry
- * update, whatever the size of the change. Call {@link #update} every loop, after the command
- * scheduler has run, to see that.
+ * update, whatever the size of the change. So call {@link #checkForReset} right before every
+ * odometry update: no reset can then go unseen, wherever in the loop it happened.
  */
 public final class VisionConfirmation {
     private final VisionConsumer drive;
@@ -98,8 +98,8 @@ public final class VisionConfirmation {
         };
     }
 
-    /** Throws the confirmation away if the pose was reset this loop. */
-    public void update(double now) {
+    /** Throws the confirmation away if the pose was reset since the last odometry update. */
+    public void checkForReset(double now) {
         if (drive.headingAt(now).isEmpty()) {
             lastConfirmedTimestamp = Double.NaN;
             lastResetTimestamp = now;

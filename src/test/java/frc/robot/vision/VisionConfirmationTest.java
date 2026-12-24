@@ -97,11 +97,11 @@ class VisionConfirmationTest {
         assertTrue(confirmation.isConfirmed(1.1));
     }
 
-    /** A loop: odometry adds to the history, commands run, then the confirmation is updated. */
+    /** A loop, in the robot's order: the reset check, odometry (adds to the history), commands. */
     private void loop(double now, Runnable commands) {
+        confirmation.checkForReset(now);
         drive.hasHistory = true;
         commands.run();
-        confirmation.update(now);
     }
 
     @Test
@@ -122,22 +122,23 @@ class VisionConfirmationTest {
             assertTrue(confirmation.isConfirmed(t + 0.01), "setup for " + reset);
 
             loop(t + 0.03, () -> drive.reset(reset));
-            assertFalse(confirmation.isConfirmed(t + 0.03), "reset to " + reset);
             loop(t + 0.05, () -> {});
-            assertFalse(confirmation.isConfirmed(t + 0.05), "a loop after the reset to " + reset);
+            assertFalse(confirmation.isConfirmed(t + 0.05), "reset to " + reset);
+            loop(t + 0.07, () -> {});
+            assertFalse(confirmation.isConfirmed(t + 0.07), "a loop later, reset to " + reset);
         }
     }
 
     @Test
     void aFrameCapturedBeforeAResetDoesNotConfirmTheNewPose() {
         watched.addVisionMeasurement(at(0.0, 0.0), 1.0, STD_DEVS);
-        loop(1.02, () -> drive.reset(at(0.1, 0.0)));
+        loop(1.01, () -> drive.reset(at(0.1, 0.0)));
+        loop(1.03, () -> {});
 
-        drive.hasHistory = true;
-        watched.addVisionMeasurement(at(0.0, 0.0), 1.01, STD_DEVS); // late, and it agrees
+        watched.addVisionMeasurement(at(0.0, 0.0), 1.005, STD_DEVS); // late, and it agrees
         assertFalse(confirmation.isConfirmed(1.04));
 
-        watched.addVisionMeasurement(at(0.0, 0.0), 1.03, STD_DEVS);
+        watched.addVisionMeasurement(at(0.0, 0.0), 1.04, STD_DEVS);
         assertTrue(confirmation.isConfirmed(1.05), "captured after the reset");
     }
 

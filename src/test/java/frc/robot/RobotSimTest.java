@@ -26,6 +26,7 @@ import org.mrt3216.lib.util.GeometryUtil;
 import org.mrt3216.lib.util.LoggedTunableNumber;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.CommandScheduler;
+import org.wpilib.command2.Commands;
 import org.wpilib.hardware.hal.AllianceStationID;
 import org.wpilib.hardware.hal.HAL;
 import org.wpilib.hardware.hal.RobotMode;
@@ -149,9 +150,7 @@ class RobotSimTest {
         DriverStationSim.notifyNewData();
 
         setCamerasOn(false, container);
-        // PathPlanner's own reset, as an auto does it.
-        AutoBuilder.resetOdom(facingTag).initialize();
-        container.periodic();
+        CommandScheduler.getInstance().schedule(AutoBuilder.resetOdom(facingTag));
         loops(container, 2);
         assertFalse(holdingXDrivesToATag(container), "X before any camera confirmed the position");
 
@@ -159,19 +158,29 @@ class RobotSimTest {
         loops(container, CONFIRM_LOOPS);
         assertTrue(holdingXDrivesToATag(container), "X with the position confirmed");
 
-        // A small move, then a turn on the spot: no camera has checked either new pose.
+        // A small move and a turn on the spot, with PathPlanner's own reset: no camera has checked
+        // either new pose. Each is done both ways an auto can: as its first step, which runs when the
+        // auto is scheduled (before the loop, so before that loop's odometry), and as a later step,
+        // which runs inside the scheduler.
         for (Transform2d change :
                 List.of(
                         new Transform2d(0.1, 0.0, Rotation2d.ZERO),
                         new Transform2d(0.0, 0.0, Rotation2d.fromDegrees(5.0)))) {
-            setCamerasOn(false, container);
-            AutoBuilder.resetOdom(container.getDrive().getPose().transformBy(change)).initialize();
-            container.periodic(); // as at the end of the loop whose command did the reset
-            assertFalse(holdingXDrivesToATag(container), "X after a pose reset by " + change);
+            for (boolean firstStep : new boolean[] {true, false}) {
+                setCamerasOn(false, container);
+                Pose2d before = container.getDrive().getPose();
+                Command reset = AutoBuilder.resetOdom(before.transformBy(change));
+                CommandScheduler.getInstance()
+                        .schedule(firstStep ? reset : Commands.waitSeconds(0.0).andThen(reset));
+                loop(container); // the later step resets in here, after the buttons are read
+                String how = "a pose reset by " + change + (firstStep ? ", first step" : ", later step");
+                assertFalse(holdingXDrivesToATag(container), "X after " + how);
+                assertFalse(before.equals(container.getDrive().getPose()), "test setup: " + how);
 
-            setCamerasOn(true, container);
-            loops(container, CONFIRM_LOOPS);
-            assertTrue(holdingXDrivesToATag(container), "X once confirmed after the reset");
+                setCamerasOn(true, container);
+                loops(container, CONFIRM_LOOPS);
+                assertTrue(holdingXDrivesToATag(container), "X once confirmed after " + how);
+            }
         }
 
         setCamerasOn(false, container);

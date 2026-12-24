@@ -32,6 +32,7 @@ import org.mrt3216.lib.vision.VisionIOPhotonVision;
 import org.mrt3216.lib.vision.VisionIOPhotonVisionSim;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.Commands;
+import org.wpilib.command2.SubsystemBase;
 import org.wpilib.command2.button.CommandXboxController;
 import org.wpilib.command2.sysid.SysIdRoutine;
 import org.wpilib.driverstation.DriverStationErrors;
@@ -107,6 +108,17 @@ public class RobotContainer implements RobotBody {
                                 + tagMap.loadError().orElse(""),
                         Alert.Level.HIGH);
         practiceMapLoadFailedAlert.set(tagMap.loadError().isPresent());
+
+        // Must be created before the drive: subsystems run in the order they were created, and the
+        // drive's odometry update hides a pose reset (see VisionConfirmation). A reset can come from
+        // a command, or from an auto that starts before the scheduler runs.
+        new SubsystemBase("PoseResetCheck") {
+            @Override
+            public void periodic() {
+                visionConfirmation.checkForReset(Timer.getTimestamp());
+            }
+        };
+
         List<CameraConfig> cameras = VisionConstants.allCameras();
         VisionIO[] cameraIOs = new VisionIO[cameras.size()];
 
@@ -281,7 +293,7 @@ public class RobotContainer implements RobotBody {
      */
     private Optional<Pose2d> tagApproachTarget() {
         double now = Timer.getTimestamp();
-        visionConfirmation.update(now);
+        visionConfirmation.checkForReset(now); // a command may have reset it this loop
         if (!visionConfirmation.isConfirmed(now)) {
             double age = visionConfirmation.ageSecs(now);
             DriverStationErrors.reportWarning(
@@ -315,7 +327,7 @@ public class RobotContainer implements RobotBody {
         Logger.recordOutput("Vision/TagMap/Practice", tagMap.practice());
         Logger.recordOutput("Vision/TagMap/FusionBlocked", blocked);
         double now = Timer.getTimestamp();
-        visionConfirmation.update(now);
+        visionConfirmation.checkForReset(now);
         Logger.recordOutput("Vision/Confirmation/Confirmed", visionConfirmation.isConfirmed(now));
         Logger.recordOutput("Vision/Confirmation/AgeSec", visionConfirmation.ageSecs(now));
 
