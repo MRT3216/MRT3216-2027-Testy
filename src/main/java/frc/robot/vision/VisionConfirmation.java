@@ -8,7 +8,6 @@ import java.util.function.Supplier;
 import org.mrt3216.lib.vision.VisionConsumer;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
-import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.linalg.Matrix;
 import org.wpilib.math.numbers.N1;
 import org.wpilib.math.numbers.N3;
@@ -20,57 +19,58 @@ import org.wpilib.math.numbers.N3;
  *
  * <p>A vision pose confirms the estimate when, right after it is fused, the estimate is within
  * {@code maxDisagreementMeters} of it. Being fused is not enough: each measurement only moves the
- * estimate part of the way, so just after a restart the estimate can still be meters off.
+ * estimate part of the way, so just after a restart the estimate can still be meters off. A vision
+ * pose that disagrees by more than that throws an earlier confirmation away.
  *
- * <p>Setting the pose (an auto's starting pose, for example) throws the confirmation away, because
- * no camera has checked the new position. The drive does not announce a reset, so it is recognized
- * as the estimate moving more than {@code maxStepMeters} in one loop with no vision pose fused. Call
- * {@link #update()} every loop to catch it.
+ * <p>Resetting the pose (an auto's starting pose, or the heading button) also throws the
+ * confirmation away, and only a frame captured after the reset can confirm the new pose. The drive
+ * does not announce a reset, but its pose history is empty from the reset until the next odometry
+ * update, whatever the size of the change. Call {@link #update} every loop, after the command
+ * scheduler has run, to see that.
  */
 public final class VisionConfirmation {
+    private final VisionConsumer drive;
     private final Supplier<Pose2d> estimate;
     private final double maxAgeSecs;
     private final double maxDisagreementMeters;
-    private final double maxStepMeters;
-    /** Capture time of the newest vision pose that confirmed the estimate, NaN before the first. */
+    /** Capture time of the newest vision pose that confirmed the estimate, NaN without one. */
     private double lastConfirmedTimestamp = Double.NaN;
-    /** The estimate when last looked at, to notice a reset. */
-    private Translation2d lastEstimate;
+    /** When the pose was last seen to be reset. */
+    private double lastResetTimestamp = Double.NEGATIVE_INFINITY;
 
     /**
+     * @param drive where the vision poses go
      * @param estimate the drive's estimated pose
      * @param maxAgeSecs the estimate stops counting as confirmed this long after the last
      *     confirming vision pose was captured
      * @param maxDisagreementMeters how far the estimate may be from a vision pose just fused
-     * @param maxStepMeters a bigger move of the estimate between two loops, with no vision pose
-     *     fused, is a pose reset and not driving
      */
     public VisionConfirmation(
+            VisionConsumer drive,
             Supplier<Pose2d> estimate,
             double maxAgeSecs,
-            double maxDisagreementMeters,
-            double maxStepMeters) {
+            double maxDisagreementMeters) {
+        this.drive = drive;
         this.estimate = estimate;
         this.maxAgeSecs = maxAgeSecs;
         this.maxDisagreementMeters = maxDisagreementMeters;
-        this.maxStepMeters = maxStepMeters;
-        lastEstimate = estimate.get().getTranslation();
     }
 
     /**
-     * Wraps the drive to watch the vision poses that reach it. Put this inside {@link TagMap#gate},
-     * so poses the gate drops do not count.
+     * The drive, wrapped to watch the vision poses that reach it. Put this inside {@link
+     * TagMap#gate}, so poses the gate drops do not count.
      */
-    public VisionConsumer watch(VisionConsumer drive) {
+    public VisionConsumer watchedDrive() {
         return new VisionConsumer() {
             @Override
             public void addVisionMeasurement(
                     Pose2d visionRobotPose, double timestampSeconds, Matrix<N3, N1> stdDevs) {
-                update(); // a reset since the last look must not hide in this correction
                 drive.addVisionMeasurement(visionRobotPose, timestampSeconds, stdDevs);
-                lastEstimate = estimate.get().getTranslation();
-                double disagreement = lastEstimate.getDistance(visionRobotPose.getTranslation());
-                if (disagreement <= maxDisagreementMeters
+                double disagreement =
+                        estimate.get().getTranslation().getDistance(visionRobotPose.getTranslation());
+                if (disagreement > maxDisagreementMeters) {
+                    lastConfirmedTimestamp = Double.NaN;
+                } else if (timestampSeconds > lastResetTimestamp
                         && !(timestampSeconds <= lastConfirmedTimestamp)) {
                     lastConfirmedTimestamp = timestampSeconds;
                 }
@@ -98,23 +98,21 @@ public final class VisionConfirmation {
         };
     }
 
-    /** Forgets the last confirmation when the pose was reset. Call every loop. */
-    public void update() {
-        Translation2d now = estimate.get().getTranslation();
-        if (now.getDistance(lastEstimate) > maxStepMeters) {
+    /** Throws the confirmation away if the pose was reset this loop. */
+    public void update(double now) {
+        if (drive.headingAt(now).isEmpty()) {
             lastConfirmedTimestamp = Double.NaN;
+            lastResetTimestamp = now;
         }
-        lastEstimate = now;
     }
 
-    /** Seconds since vision last confirmed the pose, or NaN when it has not since start-up or a reset. */
+    /** Seconds since vision last confirmed the pose, or NaN when nothing confirms it. */
     public double ageSecs(double now) {
-        update();
         return now - lastConfirmedTimestamp;
     }
 
     /** True when vision has confirmed the pose, and recently enough. */
     public boolean isConfirmed(double now) {
-        return ageSecs(now) <= maxAgeSecs; // false for NaN (never confirmed)
+        return ageSecs(now) <= maxAgeSecs; // false for NaN (not confirmed)
     }
 }

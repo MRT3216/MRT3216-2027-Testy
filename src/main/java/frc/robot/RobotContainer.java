@@ -143,14 +143,13 @@ public class RobotContainer implements RobotBody {
 
         visionConfirmation =
                 new VisionConfirmation(
+                        drive,
                         drive::getPose,
                         TeleopTuning.MAX_VISION_AGE_SECS,
-                        TeleopTuning.MAX_VISION_DISAGREEMENT_METERS,
-                        TeleopTuning.MAX_POSE_STEP_METERS);
+                        TeleopTuning.MAX_VISION_DISAGREEMENT_METERS);
         vision =
                 new Vision(
-                        TagMap.gate(
-                                visionConfirmation.watch(drive), tagMapInterlock::blocked),
+                        TagMap.gate(visionConfirmation.watchedDrive(), tagMapInterlock::blocked),
                         tagMap.field(),
                         VisionConstants.ALLOWED_TAGS,
                         VisionConstants.PARAMS,
@@ -280,14 +279,15 @@ public class RobotContainer implements RobotBody {
      * The X-button target, or empty when there is none or vision has not confirmed the robot's
      * position recently: the tag would then be picked, and driven to, from a wrong pose.
      */
-    Optional<Pose2d> tagApproachTarget() {
+    private Optional<Pose2d> tagApproachTarget() {
         double now = Timer.getTimestamp();
+        visionConfirmation.update(now);
         if (!visionConfirmation.isConfirmed(now)) {
             double age = visionConfirmation.ageSecs(now);
             DriverStationErrors.reportWarning(
                     "X (drive to tag) ignored, no recent vision: "
                             + (Double.isNaN(age)
-                                    ? "no camera has confirmed the robot's position since start-up or a pose reset."
+                                    ? "no camera agrees with the robot's position yet (since start-up or a pose reset)."
                                     : String.format(
                                             "a camera last confirmed the robot's position %.1f s ago.", age)),
                     false);
@@ -315,7 +315,7 @@ public class RobotContainer implements RobotBody {
         Logger.recordOutput("Vision/TagMap/Practice", tagMap.practice());
         Logger.recordOutput("Vision/TagMap/FusionBlocked", blocked);
         double now = Timer.getTimestamp();
-        visionConfirmation.update();
+        visionConfirmation.update(now);
         Logger.recordOutput("Vision/Confirmation/Confirmed", visionConfirmation.isConfirmed(now));
         Logger.recordOutput("Vision/Confirmation/AgeSec", visionConfirmation.ageSecs(now));
 

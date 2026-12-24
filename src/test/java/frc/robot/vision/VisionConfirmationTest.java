@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
 import org.mrt3216.lib.vision.VisionConsumer;
@@ -20,13 +22,19 @@ import org.wpilib.math.numbers.N3;
 class VisionConfirmationTest {
     private static final double MAX_AGE = 1.0;
     private static final double MAX_DISAGREEMENT = 0.5;
-    private static final double MAX_STEP = 0.25;
     private static final Matrix<N3, N1> STD_DEVS = VecBuilder.fill(0.1, 0.1, 1.0);
 
     /** Like the pose estimator: each vision pose moves the estimate only part of the way to it. */
     private static final class FakeDrive implements VisionConsumer {
         Pose2d estimate = Pose2d.ZERO;
         double gain = 0.5;
+        /** False from a reset until the next odometry update, as in the pose estimator. */
+        boolean hasHistory = true;
+
+        void reset(Pose2d pose) {
+            estimate = pose;
+            hasHistory = false;
+        }
 
         @Override
         public void addVisionMeasurement(Pose2d pose, double timestamp, Matrix<N3, N1> stdDevs) {
@@ -41,12 +49,17 @@ class VisionConfirmationTest {
         public Rotation2d getRotation() {
             return estimate.getRotation();
         }
+
+        @Override
+        public Optional<Rotation2d> headingAt(double timestamp) {
+            return hasHistory ? Optional.of(getRotation()) : Optional.empty();
+        }
     }
 
     private final FakeDrive drive = new FakeDrive();
     private final VisionConfirmation confirmation = 
-            new VisionConfirmation(() -> drive.estimate, MAX_AGE, MAX_DISAGREEMENT, MAX_STEP);
-    private final VisionConsumer watched = confirmation.watch(drive);
+            new VisionConfirmation(drive, () -> drive.estimate, MAX_AGE, MAX_DISAGREEMENT);
+    private final VisionConsumer watched = confirmation.watchedDrive();
 
     private static Pose2d at(double x, double y) {
         return new Pose2d(x, y, Rotation2d.ZERO);
@@ -62,7 +75,6 @@ class VisionConfirmationTest {
     @Test
     void confirmedWhileFreshThenGoesStale() {
         drive.estimate = at(3.0, 2.0);
-        confirmation.update();
         watched.addVisionMeasurement(at(3.1, 2.0), 10.0, STD_DEVS);
         assertTrue(confirmation.isConfirmed(10.05));
         assertTrue(confirmation.isConfirmed(10.9));
@@ -85,32 +97,68 @@ class VisionConfirmationTest {
         assertTrue(confirmation.isConfirmed(1.1));
     }
 
-    @Test
-    void resettingThePoseThrowsTheConfirmationAway() {
-        watched.addVisionMeasurement(at(0.0, 0.0), 1.0, STD_DEVS);
-        assertTrue(confirmation.isConfirmed(1.02));
-
-        drive.estimate = at(5.0, 3.0); // what an auto's starting pose does
-        assertFalse(confirmation.isConfirmed(1.04));
-        assertFalse(confirmation.isConfirmed(1.06), "still unconfirmed on later loops");
-
-        watched.addVisionMeasurement(at(5.0, 3.0), 1.08, STD_DEVS);
-        assertTrue(confirmation.isConfirmed(1.1), "a camera checked the new position");
+    /** A loop: odometry adds to the history, commands run, then the confirmation is updated. */
+    private void loop(double now, Runnable commands) {
+        drive.hasHistory = true;
+        commands.run();
+        confirmation.update(now);
     }
 
     @Test
-    void aResetJustBeforeAVisionPoseThatDisagreesIsStillNoticed() {
-        watched.addVisionMeasurement(at(0.0, 0.0), 1.0, STD_DEVS);
-        drive.estimate = at(5.0, 3.0);
-        watched.addVisionMeasurement(at(0.0, 0.0), 1.02, STD_DEVS);
-        assertFalse(confirmation.isConfirmed(1.04));
+    void anyPoseResetThrowsTheConfirmationAway() {
+        Pose2d start = at(3.0, 2.0);
+        double time = 0.0;
+        for (Pose2d reset :
+                List.of(
+                        at(8.0, 5.0), // an auto's starting pose
+                        at(3.1, 2.0), // a small correction
+                        new Pose2d(3.0, 2.0, Rotation2d.fromDegrees(5.0)), // heading only
+                        start)) {
+            drive.estimate = start;
+            time += 10.0;
+            double t = time;
+            watched.addVisionMeasurement(start, t, STD_DEVS);
+            loop(t + 0.01, () -> {});
+            assertTrue(confirmation.isConfirmed(t + 0.01), "setup for " + reset);
+
+            loop(t + 0.03, () -> drive.reset(reset));
+            assertFalse(confirmation.isConfirmed(t + 0.03), "reset to " + reset);
+            loop(t + 0.05, () -> {});
+            assertFalse(confirmation.isConfirmed(t + 0.05), "a loop after the reset to " + reset);
+        }
     }
 
     @Test
-    void drivingAtFullSpeedKeepsTheConfirmation() {
+    void aFrameCapturedBeforeAResetDoesNotConfirmTheNewPose() {
+        watched.addVisionMeasurement(at(0.0, 0.0), 1.0, STD_DEVS);
+        loop(1.02, () -> drive.reset(at(0.1, 0.0)));
+
+        drive.hasHistory = true;
+        watched.addVisionMeasurement(at(0.0, 0.0), 1.01, STD_DEVS); // late, and it agrees
+        assertFalse(confirmation.isConfirmed(1.04));
+
+        watched.addVisionMeasurement(at(0.0, 0.0), 1.03, STD_DEVS);
+        assertTrue(confirmation.isConfirmed(1.05), "captured after the reset");
+    }
+
+    @Test
+    void aLargeCorrectionThatStillDisagreesThrowsTheConfirmationAway() {
+        watched.addVisionMeasurement(at(0.0, 0.0), 1.0, STD_DEVS);
+        assertTrue(confirmation.isConfirmed(1.01));
+        // Moves the estimate 1 m, and it is still 1 m from what the camera saw.
+        watched.addVisionMeasurement(at(2.0, 0.0), 1.02, STD_DEVS);
+        assertFalse(confirmation.isConfirmed(1.03));
+        // Then 0.5 m, which agrees again.
+        watched.addVisionMeasurement(at(2.0, 0.0), 1.04, STD_DEVS);
+        assertTrue(confirmation.isConfirmed(1.05));
+    }
+
+    @Test
+    void drivingKeepsTheConfirmation() {
         watched.addVisionMeasurement(at(0.0, 0.0), 1.0, STD_DEVS);
         for (int i = 1; i <= 40; i++) {
-            drive.estimate = at(0.1 * i, 0.0); // 5 m/s
+            double x = 0.1 * i; // 5 m/s
+            loop(1.0 + 0.02 * i, () -> drive.estimate = at(x, 0.0));
             assertTrue(confirmation.isConfirmed(1.0 + 0.02 * i));
         }
     }

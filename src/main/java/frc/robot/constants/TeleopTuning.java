@@ -42,13 +42,6 @@ public final class TeleopTuning {
     public static final double MAX_VISION_DISAGREEMENT_METERS = 0.5;
 
     /**
-     * When the estimate moves further than this in one loop without a vision pose, the pose was
-     * reset and a camera must confirm it again. Full speed is about 0.1 m per 20 ms loop; a slow
-     * loop that trips this only makes X wait for the next vision pose.
-     */
-    public static final double MAX_POSE_STEP_METERS = 0.25;
-
-    /**
      * Robot length and width with bumpers, for the X-button field-boundary check. Same as
      * {@code robotLength}/{@code robotWidth} in {@code deploy/pathplanner/settings.json}; confirm on
      * the first SystemCore day (#28).
