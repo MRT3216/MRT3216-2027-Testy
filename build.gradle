@@ -108,6 +108,7 @@ dependencies {
 
 test {
     useJUnitPlatform()
+    inputs.files('build.gradle', 'settings.gradle') // BuildSetupTest runs them
     systemProperty 'junit.jupiter.extensions.autodetection.enabled', 'true'
 }
 
