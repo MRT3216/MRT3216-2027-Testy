@@ -31,6 +31,16 @@ public final class TeleopTuning {
     /** The X button does nothing when no tag is within this distance to the robot. */
     public static final double MAX_TAG_DISTANCE_METERS = 4.0;
 
+    /** The X button does nothing when no camera has confirmed the robot's position for this long. */
+    public static final double MAX_VISION_AGE_SECS = 1.0;
+
+    /**
+     * A vision pose confirms the robot's position when the estimate, just after using it, is within
+     * this distance. Starting value: tune it on the robot. It must allow for how far the robot
+     * travels in one camera latency.
+     */
+    public static final double MAX_VISION_DISAGREEMENT_METERS = 0.5;
+
     /**
      * Robot length and width with bumpers, for the X-button field-boundary check. Same as
      * {@code robotLength}/{@code robotWidth} in {@code deploy/pathplanner/settings.json}; confirm on

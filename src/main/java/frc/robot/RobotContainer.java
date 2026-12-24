@@ -9,6 +9,7 @@ import frc.robot.constants.TeleopTuning;
 import frc.robot.constants.VisionConstants;
 import frc.robot.vision.TagMap;
 import frc.robot.vision.TagMapInterlock;
+import frc.robot.vision.VisionConfirmation;
 import java.util.List;
 import java.util.Optional;
 import org.littletonrobotics.junction.Logger;
@@ -33,10 +34,12 @@ import org.wpilib.command2.Command;
 import org.wpilib.command2.Commands;
 import org.wpilib.command2.button.CommandXboxController;
 import org.wpilib.command2.sysid.SysIdRoutine;
+import org.wpilib.driverstation.DriverStationErrors;
 import org.wpilib.driverstation.RobotState;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.system.Filesystem;
+import org.wpilib.system.Timer;
 import org.wpilib.util.Alert;
 
 /**
@@ -51,6 +54,9 @@ public class RobotContainer implements RobotBody {
     private final Vision vision;
     private final TagMap tagMap;
     private final TagMapInterlock tagMapInterlock;
+    private final VisionConfirmation visionConfirmation =
+            new VisionConfirmation(
+                    TeleopTuning.MAX_VISION_AGE_SECS, TeleopTuning.MAX_VISION_DISAGREEMENT_METERS);
 
     private final Alert practiceMapAlert;
     private final Alert practiceMapLoadFailedAlert;
@@ -139,7 +145,8 @@ public class RobotContainer implements RobotBody {
 
         vision =
                 new Vision(
-                        TagMap.gate(drive, tagMapInterlock::blocked),
+                        TagMap.gate(
+                                visionConfirmation.watch(drive, drive::getPose), tagMapInterlock::blocked),
                         tagMap.field(),
                         VisionConstants.ALLOWED_TAGS,
                         VisionConstants.PARAMS,
@@ -225,6 +232,7 @@ public class RobotContainer implements RobotBody {
         // accuracy: the robot should stop square to the tag at the same spot every time.
         // Latch the target on press. The proxy only takes the drive when a valid target exists.
         // The guard also cancels the command if a practice tag map trips the field interlock.
+        // With no recent camera confirmation of the robot's position, X does nothing.
         tagMapInterlock
                 .guard(driver.x())
                 .whileTrue(
@@ -264,7 +272,23 @@ public class RobotContainer implements RobotBody {
                                 .ignoringDisable(true));
     }
 
-    private Optional<Pose2d> tagApproachTarget() {
+    /**
+     * The X-button target, or empty when there is none or vision has not confirmed the robot's
+     * position recently: the tag would then be picked, and driven to, from a wrong pose.
+     */
+    Optional<Pose2d> tagApproachTarget() {
+        double now = Timer.getTimestamp();
+        if (!visionConfirmation.isConfirmed(now)) {
+            double age = visionConfirmation.ageSecs(now);
+            DriverStationErrors.reportWarning(
+                    "X (drive to tag) ignored, no recent vision: "
+                            + (Double.isNaN(age)
+                                    ? "no camera has confirmed the robot's position yet."
+                                    : String.format(
+                                            "a camera last confirmed the robot's position %.1f s ago.", age)),
+                    false);
+            return Optional.empty();
+        }
         return tagMapInterlock
                 .fieldForDriving()
                 .flatMap(
@@ -286,6 +310,9 @@ public class RobotContainer implements RobotBody {
         Logger.recordOutput("Vision/TagMap/Name", tagMap.name());
         Logger.recordOutput("Vision/TagMap/Practice", tagMap.practice());
         Logger.recordOutput("Vision/TagMap/FusionBlocked", blocked);
+        double now = Timer.getTimestamp();
+        Logger.recordOutput("Vision/Confirmation/Confirmed", visionConfirmation.isConfirmed(now));
+        Logger.recordOutput("Vision/Confirmation/AgeSec", visionConfirmation.ageSecs(now));
 
         if (Constants.currentMode == RobotMode.SIM) {
             drive.setSimSlipFraction(simSlipFraction.get());

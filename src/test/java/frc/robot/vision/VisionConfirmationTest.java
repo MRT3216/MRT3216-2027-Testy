@@ -1,0 +1,103 @@
+// Copyright (c) 2026 FRC Team 3216 (MRT3216)
+// Use of this source code is governed by a BSD license that can be found in the LICENSE file.
+
+package frc.robot.vision;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.concurrent.atomic.AtomicBoolean;
+import org.junit.jupiter.api.Test;
+import org.mrt3216.lib.vision.VisionConsumer;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.linalg.Matrix;
+import org.wpilib.math.linalg.VecBuilder;
+import org.wpilib.math.numbers.N1;
+import org.wpilib.math.numbers.N3;
+
+class VisionConfirmationTest {
+    private static final double MAX_AGE = 1.0;
+    private static final double MAX_DISAGREEMENT = 0.5;
+    private static final Matrix<N3, N1> STD_DEVS = VecBuilder.fill(0.1, 0.1, 1.0);
+
+    /** Like the pose estimator: each vision pose moves the estimate only part of the way to it. */
+    private static final class FakeDrive implements VisionConsumer {
+        Pose2d estimate = Pose2d.ZERO;
+        double gain = 0.5;
+
+        @Override
+        public void addVisionMeasurement(Pose2d pose, double timestamp, Matrix<N3, N1> stdDevs) {
+            estimate =
+                    new Pose2d(
+                            estimate.getX() + gain * (pose.getX() - estimate.getX()),
+                            estimate.getY() + gain * (pose.getY() - estimate.getY()),
+                            estimate.getRotation());
+        }
+
+        @Override
+        public Rotation2d getRotation() {
+            return estimate.getRotation();
+        }
+    }
+
+    private final FakeDrive drive = new FakeDrive();
+    private final VisionConfirmation confirmation = new VisionConfirmation(MAX_AGE, MAX_DISAGREEMENT);
+    private final VisionConsumer watched = confirmation.watch(drive, () -> drive.estimate);
+
+    private static Pose2d at(double x, double y) {
+        return new Pose2d(x, y, Rotation2d.ZERO);
+    }
+
+    @Test
+    void neverSeenATagIsNotConfirmed() {
+        assertFalse(confirmation.isConfirmed(0.0));
+        assertFalse(confirmation.isConfirmed(100.0));
+        assertTrue(Double.isNaN(confirmation.ageSecs(100.0)));
+    }
+
+    @Test
+    void confirmedWhileFreshThenGoesStale() {
+        drive.estimate = at(3.0, 2.0);
+        watched.addVisionMeasurement(at(3.1, 2.0), 10.0, STD_DEVS);
+        assertTrue(confirmation.isConfirmed(10.05));
+        assertTrue(confirmation.isConfirmed(10.9));
+        assertFalse(confirmation.isConfirmed(11.1), "cameras dropped: only odometry since 10 s");
+        assertEquals(1.1, confirmation.ageSecs(11.1), 1e-9);
+
+        watched.addVisionMeasurement(at(3.1, 2.0), 12.0, STD_DEVS);
+        assertTrue(confirmation.isConfirmed(12.1), "a tag seen again confirms the pose again");
+    }
+
+    @Test
+    void firstVisionPoseAfterARestartDoesNotConfirmAnEstimateStillFarFromIt() {
+        // The estimate starts at (0, 0) and the robot is really at (6, 4), 7.2 m away. Each pose
+        // halves the error: 3.6, 1.8, 0.9, then 0.45 m, which is within the limit.
+        for (int i = 0; i < 3; i++) {
+            watched.addVisionMeasurement(at(6.0, 4.0), 1.0 + 0.02 * i, STD_DEVS);
+            assertFalse(confirmation.isConfirmed(1.1), "after vision pose " + (i + 1));
+        }
+        watched.addVisionMeasurement(at(6.0, 4.0), 1.06, STD_DEVS);
+        assertTrue(confirmation.isConfirmed(1.1));
+    }
+
+    @Test
+    void anOlderVisionPoseDoesNotMoveTheConfirmationBack() {
+        watched.addVisionMeasurement(at(0.0, 0.0), 5.0, STD_DEVS);
+        watched.addVisionMeasurement(at(0.0, 0.0), 4.5, STD_DEVS);
+        assertEquals(0.2, confirmation.ageSecs(5.2), 1e-9);
+    }
+
+    @Test
+    void posesDroppedByTheTagMapGateDoNotConfirm() {
+        AtomicBoolean blocked = new AtomicBoolean(true);
+        VisionConsumer gated = TagMap.gate(watched, blocked::get);
+        gated.addVisionMeasurement(at(0.0, 0.0), 1.0, STD_DEVS);
+        assertFalse(confirmation.isConfirmed(1.0));
+
+        blocked.set(false);
+        gated.addVisionMeasurement(at(0.0, 0.0), 1.1, STD_DEVS);
+        assertTrue(confirmation.isConfirmed(1.1));
+    }
+}
