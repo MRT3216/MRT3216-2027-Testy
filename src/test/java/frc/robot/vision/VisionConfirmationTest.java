@@ -22,7 +22,8 @@ import org.wpilib.math.numbers.N3;
 class VisionConfirmationTest {
     private static final double MAX_AGE = 1.0;
     private static final double MAX_DISAGREEMENT = 0.5;
-    private static final Matrix<N3, N1> STD_DEVS = VecBuilder.fill(0.1, 0.1, 1.0);
+    private static final double MAX_HEADING_ERROR = Math.toRadians(10.0);
+    private static final Matrix<N3, N1> STD_DEVS = VecBuilder.fill(0.1, 0.1, Double.POSITIVE_INFINITY);
 
     /** Like the pose estimator: each vision pose moves the estimate only part of the way to it. */
     private static final class FakeDrive implements VisionConsumer {
@@ -30,6 +31,9 @@ class VisionConfirmationTest {
         double gain = 0.5;
         /** False from a reset until the next odometry update, as in the pose estimator. */
         boolean hasHistory = true;
+
+        /** The heading at a frame's capture time, when it differs from the current one. */
+        Optional<Rotation2d> headingAtCapture = Optional.empty();
 
         void reset(Pose2d pose) {
             estimate = pose;
@@ -52,13 +56,14 @@ class VisionConfirmationTest {
 
         @Override
         public Optional<Rotation2d> headingAt(double timestamp) {
-            return hasHistory ? Optional.of(getRotation()) : Optional.empty();
+            return hasHistory ? headingAtCapture.or(() -> Optional.of(getRotation())) : Optional.empty();
         }
     }
 
     private final FakeDrive drive = new FakeDrive();
     private final VisionConfirmation confirmation = 
-            new VisionConfirmation(drive, () -> drive.estimate, MAX_AGE, MAX_DISAGREEMENT);
+            new VisionConfirmation(
+                    drive, () -> drive.estimate, MAX_AGE, MAX_DISAGREEMENT, MAX_HEADING_ERROR);
     private final VisionConsumer watched = confirmation.watchedDrive();
 
     private static Pose2d at(double x, double y) {
@@ -152,6 +157,57 @@ class VisionConfirmationTest {
         // Then 0.5 m, which agrees again.
         watched.addVisionMeasurement(at(2.0, 0.0), 1.04, STD_DEVS);
         assertTrue(confirmation.isConfirmed(1.05));
+    }
+
+    @Test
+    void aWrongHeadingIsNotConfirmedEvenWhenThePositionAgrees() {
+        // The robot really faces 180 degrees, but its heading says 0 (started, or was reset, facing the
+        // wrong way). X would drive away from the tag.
+        Pose2d seen = new Pose2d(0.0, 0.0, Rotation2d.PI);
+        watched.addVisionMeasurement(seen, 1.0, STD_DEVS);
+        assertFalse(confirmation.isConfirmed(1.01));
+
+        // The driver resets the heading to the right one.
+        loop(1.02, () -> drive.reset(seen));
+        loop(1.04, () -> {});
+        watched.addVisionMeasurement(seen, 1.05, STD_DEVS);
+        assertTrue(confirmation.isConfirmed(1.06));
+
+        // The limit counts across the +-180 degree wrap: 5 degrees off is fine, 15 is not.
+        watched.addVisionMeasurement(
+                new Pose2d(0.0, 0.0, Rotation2d.fromDegrees(-175.0)), 1.07, STD_DEVS);
+        assertTrue(confirmation.isConfirmed(1.08));
+        watched.addVisionMeasurement(
+                new Pose2d(0.0, 0.0, Rotation2d.fromDegrees(-165.0)), 1.09, STD_DEVS);
+        assertFalse(confirmation.isConfirmed(1.1));
+    }
+
+    @Test
+    void theHeadingIsComparedAtTheTimeTheFrameWasCaptured() {
+        // Turning: the robot faced 0 at capture and 20 degrees by the time the frame arrived.
+        drive.headingAtCapture = Optional.of(Rotation2d.ZERO);
+        drive.estimate = new Pose2d(0.0, 0.0, Rotation2d.fromDegrees(20.0));
+        watched.addVisionMeasurement(at(0.0, 0.0), 1.0, STD_DEVS);
+        assertTrue(confirmation.isConfirmed(1.05));
+    }
+
+    @Test
+    void aLateFrameFromBeforeAResetThatMovesTheEstimateThrowsTheConfirmationAway() {
+        loop(1.0, () -> drive.reset(at(5.0, 3.0)));
+        loop(1.02, () -> {});
+        watched.addVisionMeasurement(at(5.0, 3.0), 1.03, STD_DEVS);
+        assertTrue(confirmation.isConfirmed(1.04));
+
+        // A slower camera's frame from before the reset is still fused: the estimate moves 2.9 m.
+        watched.addVisionMeasurement(at(0.0, 0.0), 0.99, STD_DEVS);
+        assertFalse(confirmation.isConfirmed(1.05));
+    }
+
+    @Test
+    void aNaNVisionPoseDoesNotConfirm() {
+        watched.addVisionMeasurement(at(0.0, 0.0), 1.0, STD_DEVS);
+        watched.addVisionMeasurement(at(Double.NaN, 0.0), 1.02, STD_DEVS);
+        assertFalse(confirmation.isConfirmed(1.03));
     }
 
     @Test

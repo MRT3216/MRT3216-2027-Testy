@@ -45,8 +45,8 @@ The full submodule cheat sheet (pulling, updating the lib, changing lib code) is
 | Start | Reset heading: robot front faces away from our driver station |
 | View | Camera mount check (see below) |
 
-X does nothing until a camera has confirmed the robot's position within the last second, and the
-Driver Station prints why. `Vision/Confirmation` in the log shows whether the position is confirmed.
+X does nothing until a camera has confirmed the robot's position and heading within the last second,
+and the Driver Station prints why. `Vision/Confirmation` in the log shows whether the position is confirmed.
 
 ## Testing vision
 

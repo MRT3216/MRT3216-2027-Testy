@@ -158,7 +158,8 @@ public class RobotContainer implements RobotBody {
                         drive,
                         drive::getPose,
                         TeleopTuning.MAX_VISION_AGE_SECS,
-                        TeleopTuning.MAX_VISION_DISAGREEMENT_METERS);
+                        TeleopTuning.MAX_VISION_DISAGREEMENT_METERS,
+                        TeleopTuning.MAX_VISION_HEADING_ERROR_RAD);
         vision =
                 new Vision(
                         TagMap.gate(visionConfirmation.watchedDrive(), tagMapInterlock::blocked),
@@ -299,7 +300,8 @@ public class RobotContainer implements RobotBody {
             DriverStationErrors.reportWarning(
                     "X (drive to tag) ignored, no recent vision: "
                             + (Double.isNaN(age)
-                                    ? "no camera agrees with the robot's position yet (since start-up or a pose reset)."
+                                    ? "no camera agrees with the robot's position and heading. Show it a tag; if that does"
+                                            + " not help, reset the heading."
                                     : String.format(
                                             "a camera last confirmed the robot's position %.1f s ago.", age)),
                     false);

@@ -18,9 +18,11 @@ import org.wpilib.math.numbers.N3;
  * at, or wheel odometry that has drifted since the cameras last saw a tag.
  *
  * <p>A vision pose confirms the estimate when, right after it is fused, the estimate is within
- * {@code maxDisagreementMeters} of it. Being fused is not enough: each measurement only moves the
- * estimate part of the way, so just after a restart the estimate can still be meters off. A vision
- * pose that disagrees by more than that throws an earlier confirmation away.
+ * {@code maxDisagreementMeters} of it and the headings match within {@code maxHeadingErrorRad}.
+ * Being fused is not enough: each measurement only moves the estimate part of the way, so just after
+ * a restart the estimate can still be meters off, and vision never corrects the heading. A vision
+ * pose that disagrees throws an earlier confirmation away. That includes a late frame from before a
+ * reset, because fusing it has just moved the estimate away from what was confirmed.
  *
  * <p>Resetting the pose (an auto's starting pose, or the heading button) also throws the
  * confirmation away, and only a frame captured after the reset can confirm the new pose. The drive
@@ -33,6 +35,7 @@ public final class VisionConfirmation {
     private final Supplier<Pose2d> estimate;
     private final double maxAgeSecs;
     private final double maxDisagreementMeters;
+    private final double maxHeadingErrorRad;
     /** Capture time of the newest vision pose that confirmed the estimate, NaN without one. */
     private double lastConfirmedTimestamp = Double.NaN;
     /** When the pose was last seen to be reset. */
@@ -44,16 +47,20 @@ public final class VisionConfirmation {
      * @param maxAgeSecs the estimate stops counting as confirmed this long after the last
      *     confirming vision pose was captured
      * @param maxDisagreementMeters how far the estimate may be from a vision pose just fused
+     * @param maxHeadingErrorRad how far the drive's heading, when the frame was captured, may be
+     *     from the vision pose's
      */
     public VisionConfirmation(
             VisionConsumer drive,
             Supplier<Pose2d> estimate,
             double maxAgeSecs,
-            double maxDisagreementMeters) {
+            double maxDisagreementMeters,
+            double maxHeadingErrorRad) {
         this.drive = drive;
         this.estimate = estimate;
         this.maxAgeSecs = maxAgeSecs;
         this.maxDisagreementMeters = maxDisagreementMeters;
+        this.maxHeadingErrorRad = maxHeadingErrorRad;
     }
 
     /**
@@ -66,9 +73,7 @@ public final class VisionConfirmation {
             public void addVisionMeasurement(
                     Pose2d visionRobotPose, double timestampSeconds, Matrix<N3, N1> stdDevs) {
                 drive.addVisionMeasurement(visionRobotPose, timestampSeconds, stdDevs);
-                double disagreement =
-                        estimate.get().getTranslation().getDistance(visionRobotPose.getTranslation());
-                if (disagreement > maxDisagreementMeters) {
+                if (!agrees(visionRobotPose, timestampSeconds)) {
                     lastConfirmedTimestamp = Double.NaN;
                 } else if (timestampSeconds > lastResetTimestamp
                         && !(timestampSeconds <= lastConfirmedTimestamp)) {
@@ -96,6 +101,21 @@ public final class VisionConfirmation {
                 return drive.maxAbsYawRateBetween(startSeconds, endSeconds);
             }
         };
+    }
+
+    /**
+     * True when the estimate matches a vision pose just fused. False for NaN. The heading is always
+     * compared, although vision's heading std dev is infinite: that only means it is not fused.
+     */
+    private boolean agrees(Pose2d visionRobotPose, double timestampSeconds) {
+        Pose2d robot = estimate.get();
+        double distance = robot.getTranslation().getDistance(visionRobotPose.getTranslation());
+        double headingError =
+                drive.headingAt(timestampSeconds)
+                        .orElse(robot.getRotation())
+                        .minus(visionRobotPose.getRotation())
+                        .getRadians();
+        return distance <= maxDisagreementMeters && Math.abs(headingError) <= maxHeadingErrorRad;
     }
 
     /** Throws the confirmation away if the pose was reset since the last odometry update. */

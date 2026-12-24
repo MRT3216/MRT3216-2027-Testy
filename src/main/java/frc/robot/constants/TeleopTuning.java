@@ -42,6 +42,12 @@ public final class TeleopTuning {
     public static final double MAX_VISION_DISAGREEMENT_METERS = 0.5;
 
     /**
+     * The robot's heading must also be this close to the vision pose's, or X would drive in the
+     * wrong direction. Same as Lib's limit for a single-tag pose; tune it on the robot.
+     */
+    public static final double MAX_VISION_HEADING_ERROR_RAD = Math.toRadians(10.0);
+
+    /**
      * Robot length and width with bumpers, for the X-button field-boundary check. Same as
      * {@code robotLength}/{@code robotWidth} in {@code deploy/pathplanner/settings.json}; confirm on
      * the first SystemCore day (#28).
