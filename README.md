@@ -125,9 +125,13 @@ fails the build.
 
 ## Running
 
-- **Simulate:** WPILib: Simulate Robot Code. Open AdvantageScope and connect to the simulator.
-- **Replay a log:** set `Constants.simMode = RobotMode.REPLAY`, run `./gradlew simulateJava`, and pick
-  the log in AdvantageScope. `./gradlew replayWatch` re-runs replay whenever the code changes.
+- **Simulate:** WPILib: Simulate Robot Code. Tick **Sim GUI** when VS Code asks (it is off by
+  default, so without the tick no window opens). Open AdvantageScope and connect to the simulator.
+  From a terminal, `./gradlew run` starts the simulation without the Sim GUI.
+- **Replay a log:** set `Constants.simMode = RobotMode.REPLAY` and run `./gradlew run`. It replays the
+  log open in AdvantageScope, or asks for the path to a log file if none is open, and saves the
+  result next to it with `_sim` added to the name. `./gradlew replayWatch` re-runs replay whenever
+  the code changes.
 - **Deploy:** WPILib: Deploy Robot Code. Deploying from a branch whose name starts with `event`
   commits your changes automatically first, and is refused while `Constants.tuningMode` is
   `true` (add `-PallowTuningMode` to a command-line deploy to override once).
