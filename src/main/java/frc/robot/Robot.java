@@ -3,6 +3,8 @@
 
 package frc.robot;
 
+import org.littletonrobotics.junction.Logger;
+import org.littletonrobotics.junction.wpilog.WPILOGWriter;
 import org.mrt3216.lib.robot.BuildInfo;
 import org.mrt3216.lib.robot.MrtRobot;
 import org.mrt3216.lib.robot.RobotBody;
@@ -15,6 +17,10 @@ import org.mrt3216.lib.robot.RobotSetup;
  */
 public class Robot extends MrtRobot {
     public Robot() {
+        // Scratch trial for issue 104, not for main: also write a log file in simulation when TRIAL_LOG is set.
+        if (System.getenv("TRIAL_LOG") != null) {
+            Logger.addDataReceiver(new WPILOGWriter(System.getenv("TRIAL_LOG")));
+        }
         super(
                 new RobotSetup(
                         "Testy",
