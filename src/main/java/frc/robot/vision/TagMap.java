@@ -29,7 +29,8 @@ import org.wpilib.math.numbers.N3;
  * @param field the layout vision and the X-button drive-to-tag use
  * @param name the map's name, logged under {@code Vision/TagMap/Name}
  * @param practice true when a practice map from the deploy folder is loaded
- * @param loadError why the practice map could not be loaded (the official map is used instead)
+ * @param loadError why the practice map, or the official layout file, could not be loaded ({@code
+ *     field} is then an official map to fall back on)
  */
 public record TagMap(Field field, String name, boolean practice, Optional<String> loadError) {
     /** Deploy subfolder that holds practice maps. */
@@ -38,8 +39,28 @@ public record TagMap(Field field, String name, boolean practice, Optional<String
     /** A plain file name in {@link #FOLDER}: no folders, no "..", ends in .json. */
     private static final Pattern FILE_NAME = Pattern.compile("[A-Za-z0-9_-][A-Za-z0-9._-]*\\.json");
 
+    /** True for a plain .json file name: no folders and no "..". */
+    static boolean isPlainFileName(String name) {
+        return FILE_NAME.matcher(name).matches() && !name.contains("..");
+    }
+
     /**
-     * Picks the map for this run.
+     * Picks the map for this run. When the official layout file failed to load, nothing else is
+     * tried: the error is kept, so vision stays off until it is fixed.
+     *
+     * @param practiceFile file name under {@code deploy/apriltags/}, or blank for the official map
+     * @param deployDir the robot's deploy folder
+     * @param official the official layout, used when no practice map is set or it fails to load
+     */
+    public static TagMap load(String practiceFile, Path deployDir, OfficialField official) {
+        if (official.loadError().isPresent()) {
+            return new TagMap(official.field(), official.name(), false, official.loadError());
+        }
+        return load(practiceFile, deployDir, official.field(), official.name());
+    }
+
+    /**
+     * Picks the map for this run, with an official layout that is known to be good.
      *
      * @param practiceFile file name under {@code deploy/apriltags/}, or blank for the official map
      * @param deployDir the robot's deploy folder
@@ -51,7 +72,7 @@ public record TagMap(Field field, String name, boolean practice, Optional<String
         if (practiceFile == null || practiceFile.isBlank()) {
             return new TagMap(official, officialName, false, Optional.empty());
         }
-        if (!FILE_NAME.matcher(practiceFile).matches() || practiceFile.contains("..")) {
+        if (!isPlainFileName(practiceFile)) {
             return fallback(
                     official,
                     officialName,
@@ -79,9 +100,9 @@ public record TagMap(Field field, String name, boolean practice, Optional<String
     }
 
     /**
-     * True when a practice map was asked for, whether or not it loaded. When it failed to load the
-     * robot code falls back to the official map, but the coprocessors may still hold the practice
-     * layout, so it is treated as practice all the same.
+     * True when a practice map was asked for, whether or not it loaded, or when the official layout
+     * file failed to load. After a failed load the robot code falls back to an official map, but the
+     * coprocessors may hold a different layout, so it is treated as practice all the same.
      */
     public boolean practiceConfigured() {
         return practice || loadError.isPresent();
@@ -89,9 +110,9 @@ public record TagMap(Field field, String name, boolean practice, Optional<String
 
     /**
      * True when vision poses must not reach the drive (and drive-to-tag must not run): a practice
-     * map on a real field, or a practice map that failed to load, anywhere. A failed load leaves the
-     * code on the official layout while the cameras may report positions from the practice one, so
-     * neither can be trusted until the setting is fixed.
+     * map on a real field, or a practice map or official file that failed to load, anywhere. A
+     * failed load leaves the code on a fallback layout while the cameras may report positions from
+     * another one, so neither can be trusted until the setting is fixed.
      */
     public boolean fusionBlocked(boolean fmsAttached) {
         return loadError.isPresent() || (practice && fmsAttached);

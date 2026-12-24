@@ -58,14 +58,14 @@ public class RobotContainer implements RobotBody {
     private final VisionConfirmation visionConfirmation;
 
     private final Alert practiceMapAlert;
-    private final Alert practiceMapLoadFailedAlert;
-    private final Alert practiceMapOnFieldAlert =
+    private final Alert tagMapLoadFailedAlert;
+    private final Alert visionBlockedAlert =
             new Alert(
                     "Vision/TagMap/PracticeMapOnField",
-                    "Practice tag map on a real field (or failed to load): vision and drive-to-tag"
-                            + " are OFF until restart. Upload and check the official layout on every"
-                            + " PhotonVision coprocessor (and Limelight), then clear"
-                            + " VisionConstants.PRACTICE_TAG_MAP and redeploy.",
+                    "Practice tag map on a real field, or a tag map failed to load: vision and"
+                            + " drive-to-tag are OFF until restart. Fix the layout file, or upload and"
+                            + " check the official layout on every PhotonVision coprocessor (and"
+                            + " Limelight) and clear VisionConstants.PRACTICE_TAG_MAP. Then redeploy.",
                     Alert.Level.HIGH);
 
     private final CommandXboxController driver = new CommandXboxController(0);
@@ -92,8 +92,7 @@ public class RobotContainer implements RobotBody {
                 TagMap.load(
                         VisionConstants.PRACTICE_TAG_MAP,
                         Filesystem.getDeployDirectory().toPath(),
-                        VisionConstants.FIELD,
-                        VisionConstants.FIELD.getName());
+                        VisionConstants.OFFICIAL);
         tagMapInterlock = new TagMapInterlock(tagMap, RobotState::isFMSAttached);
         practiceMapAlert =
                 new Alert(
@@ -101,13 +100,13 @@ public class RobotContainer implements RobotBody {
                         "Practice tag map " + tagMap.name() + " loaded. Not for events.",
                         Alert.Level.MEDIUM);
         practiceMapAlert.set(tagMap.practice());
-        practiceMapLoadFailedAlert =
+        tagMapLoadFailedAlert =
                 new Alert(
                         "Vision/TagMap/LoadFailed",
-                        "Practice tag map not loaded; vision and drive-to-tag are OFF: "
+                        "Tag map not loaded; vision and drive-to-tag are OFF: "
                                 + tagMap.loadError().orElse(""),
                         Alert.Level.HIGH);
-        practiceMapLoadFailedAlert.set(tagMap.loadError().isPresent());
+        tagMapLoadFailedAlert.set(tagMap.loadError().isPresent());
 
         // Must be created before the drive: subsystems run in the order they were created, and the
         // drive's odometry update hides a pose reset (see VisionConfirmation). A reset can come from
@@ -324,7 +323,7 @@ public class RobotContainer implements RobotBody {
     @Override
     public void periodic() {
         boolean blocked = tagMapInterlock.blocked();
-        practiceMapOnFieldAlert.set(blocked);
+        visionBlockedAlert.set(blocked);
         Logger.recordOutput("Vision/TagMap/Name", tagMap.name());
         Logger.recordOutput("Vision/TagMap/Practice", tagMap.practice());
         Logger.recordOutput("Vision/TagMap/FusionBlocked", blocked);

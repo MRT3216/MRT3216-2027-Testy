@@ -69,6 +69,11 @@ difference. Accept CAD when it is under 1 cm and 1 degree; otherwise find the ca
 The full tuning procedure (calibration, mount check, measuring the trust values, latency check) is
 in the 2027 vision review doc.
 
+**The 2027 field.** Our WPILib version ends at the 2026 field. To load the official 2027 layout, follow
+the steps in [`src/main/deploy/apriltags/README.md`](src/main/deploy/apriltags/README.md): convert
+WPILib's file (`./gradlew convertField`), then set `VisionConstants.OFFICIAL_LAYOUT_FILE` and the
+expected tag count and field size. If the file is wrong, vision stays off and a high alert says why.
+
 **Practice tag maps.** On our own practice field, set `VisionConstants.PRACTICE_TAG_MAP` to a map
 file in `src/main/deploy/apriltags/` (see the README there), on a practice branch only. If the robot
 connects to a real field while a practice map is loaded, vision stops correcting the pose, drive-to-tag
