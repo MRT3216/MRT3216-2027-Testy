@@ -47,7 +47,8 @@ class TagApproachTest {
     @Test
     void choosesNearestTagAndFacesItFromOneMeterAway() {
         Field field = field(
-                new FieldTag(1, new Pose3d(8.0, 4.0, 0.5, Rotation3d.ZERO)),
+                // Both tags face the robot (tag 1 looks toward -X), so only distance decides.
+                new FieldTag(1, new Pose3d(8.0, 4.0, 0.5, new Rotation3d(0.0, 0.0, Math.PI))),
                 new FieldTag(2, new Pose3d(3.0, 4.0, 0.5, Rotation3d.ZERO)));
         Pose2d target = target(field, new Pose2d(5.0, 4.0, Rotation2d.ZERO)).orElseThrow();
         assertEquals(4.0, target.getX(), EPS);
@@ -57,7 +58,8 @@ class TagApproachTest {
 
     @Test
     void returnsNoTargetWhenNoTagIsInRange() {
-        Field field = field(new FieldTag(1, new Pose3d(8.0, 4.0, 0.5, Rotation3d.ZERO)));
+        // The tag looks toward the robot (-X), so only the 4 m range rules it out.
+        Field field = field(new FieldTag(1, new Pose3d(8.0, 4.0, 0.5, new Rotation3d(0.0, 0.0, Math.PI))));
         assertTrue(target(field, Pose2d.ZERO).isEmpty());
         assertTrue(target(field(), Pose2d.ZERO).isEmpty());
     }
