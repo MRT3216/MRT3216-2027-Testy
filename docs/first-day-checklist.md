@@ -12,6 +12,7 @@ Date: ______________ Git SHA deployed: ______________ Laptop driver: ___________
 - [ ] Battery 12.5 V or more on the tester, leads tight (tug test). Two charged spares ready.
 - [ ] Main breaker, PDH and motor breakers seated; no exposed copper.
 - [ ] CAN: one chain from the CANivore through every device to a terminator; every connector wiggled.
+- [ ] Orange Pis unplugged until their PhotonVision version is confirmed to match the code.
 - [ ] Pigeon 2 flat and rigid near the robot center, arrow pointing robot forward.
 - [ ] Each module: steer turns freely by hand, no wobble, bolts tight, CANcoder magnet seated.
 - [ ] SystemCore mounted on metal (it runs hot on wood). Analog sensors are 3.3 V safe.
@@ -49,7 +50,10 @@ If the swerve ever moves off the CANivore onto a SystemCore CAN port: CAN FD off
 
 ## 3. First deploy (robot disabled, on blocks)
 
-- [ ] SystemCore image version (alpha 7 needs image 14; write it down **before** reimaging): ________
+After every deploy or code restart, wait 10 seconds before anyone enables. If a motor keeps going,
+disable, restart the code and wait 10 seconds again.
+
+- [ ] SystemCore image version: ________ (needs 14; if not, don't update: stop and tell Daniel)
 - [ ] `./gradlew build` passes, then WPILib: Deploy; console shows `Robot program starting`.
 - [ ] Driver Station: communications, code and joystick all green; voltage close to the tester.
 - [ ] AdvantageScope metadata: `GitSHA` matches and `GitDirty` says `All changes committed`.
@@ -60,7 +64,8 @@ If the swerve ever moves off the CANivore onto a SystemCore CAN port: CAN FD off
 
 ## 4. CAN devices (Phoenix Tuner X, `Drivetrain` CANivore)
 
-- [ ] 13 devices: 8 TalonFX, 4 CANcoder, 1 Pigeon 2, all on one Phoenix 6 firmware: ________
+- [ ] 13 devices: 8 TalonFX, 4 CANcoder, 1 Pigeon 2.
+- [ ] Firmware on all 13: ________ (needs 26.70.x; if not, don't update: stop and tell Daniel)
 - [ ] Blink confirms each corner (fix wrong IDs in Tuner X, not in code):
 
 | Corner | Log key | Drive | Steer | CANcoder | ✓ |
