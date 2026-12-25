@@ -197,15 +197,56 @@ class OfficialFieldTest {
     }
 
     @Test
-    void theFingerprintIgnoresTagOrderAndLanguage() {
+    void theFingerprintIgnoresTagOrder() {
         List<FieldTag> reversed = new ArrayList<>(CORNER.getTags());
         Collections.reverse(reversed);
+        assertEquals(OfficialField.fingerprint(CORNER), OfficialField.fingerprint(field(reversed)));
+    }
+
+    /** A file does not keep the sign of a zero, so it must not count. */
+    @Test
+    void theFingerprintIgnoresTheSignOfZero() {
+        Field plus = field(List.of(new FieldTag(1, new Pose3d(0.0, 1, 1, Rotation3d.ZERO))));
+        Field minus = field(List.of(new FieldTag(1, new Pose3d(-0.0, 1, 1, Rotation3d.ZERO))));
+        assertEquals(OfficialField.fingerprint(plus), OfficialField.fingerprint(minus));
+    }
+
+    @Test
+    void theFingerprintCoversTheFieldSizeAndEveryPartOfATag() {
+        List<Field> fields =
+                List.of(
+                        oneTag(LENGTH, WIDTH, 1, 1, 2, 1, 0),
+                        oneTag(LENGTH + 0.001, WIDTH, 1, 1, 2, 1, 0),
+                        oneTag(LENGTH, WIDTH + 0.001, 1, 1, 2, 1, 0),
+                        oneTag(LENGTH, WIDTH, 2, 1, 2, 1, 0),
+                        oneTag(LENGTH, WIDTH, 1, 1.001, 2, 1, 0),
+                        oneTag(LENGTH, WIDTH, 1, 1, 2.001, 1, 0),
+                        oneTag(LENGTH, WIDTH, 1, 1, 2, 1.001, 0),
+                        oneTag(LENGTH, WIDTH, 1, 1, 2, 1, 0.01));
+        long different = fields.stream().map(OfficialField::fingerprint).distinct().count();
+        assertEquals(fields.size(), different);
+    }
+
+    private static Field oneTag(
+            double length, double width, int id, double x, double y, double z, double yaw) {
+        Pose3d pose = new Pose3d(x, y, z, new Rotation3d(0, 0, yaw));
+        return new Field(
+                "Test", "2027", "Test", null, length, width, "frc", List.of(new FieldTag(id, pose)));
+    }
+
+    /** Some computers write 1,5 for 1.5. The fingerprint and the messages must not change. */
+    @Test
+    void aDecimalCommaComputerGivesTheSameResults() throws IOException {
         String expected = OfficialField.fingerprint(CORNER);
-        assertEquals(expected, OfficialField.fingerprint(field(reversed)));
         Locale before = Locale.getDefault();
         try {
-            Locale.setDefault(Locale.GERMANY); // writes 1,5 for 1.5
+            Locale.setDefault(Locale.GERMANY);
             assertEquals(expected, OfficialField.fingerprint(CORNER));
+            save("official-andymark.json", Field.loadField(Fields.FRC_2026_REBUILT_ANDY_MARK));
+            assertRefused("official-andymark.json", "expected 16.541 x 8.069 m");
+            saveWithTag1("official-low.json", "-0.889", quaternionJson(0, 0, 0, 1));
+            assertRefused("official-low.json", "tag 1 is at a height of -0.889 m");
+            theConverterWritesAFileTheRobotAccepts();
         } finally {
             Locale.setDefault(before);
         }
@@ -350,6 +391,7 @@ class OfficialFieldTest {
             System.setOut(screen);
         }
         String text = printed.toString(StandardCharsets.UTF_8);
+        assertTrue(text.contains("field 16.541 x 8.069 m"), text);
         String fingerprint = text.substring(text.indexOf("Fingerprint: ") + 13).strip();
         OfficialField official = load("official-converted.json", fingerprint);
         assertEquals("", official.loadError().orElse(""));
