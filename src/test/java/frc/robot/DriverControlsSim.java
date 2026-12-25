@@ -10,9 +10,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import org.mrt3216.lib.auto.DriveToPose;
 import org.mrt3216.lib.drive.SwerveDrive;
+import org.wpilib.command2.CommandScheduler;
 import org.wpilib.hardware.hal.AllianceStationID;
 import org.wpilib.hardware.hal.RobotMode;
 import org.wpilib.math.geometry.Pose2d;
@@ -241,13 +243,21 @@ final class DriverControlsSim {
      * @param placeInFrontOfTag puts the enabled robot where X drives to a tag
      */
     void checkFirmPushCancelsTheDriveToATag(PlaceRobot placeInFrontOfTag) throws InterruptedException {
+        AtomicInteger tagDrivesStarted = new AtomicInteger();
+        CommandScheduler.getInstance()
+                .onCommandInitialize(
+                        command -> {
+                            if (command instanceof DriveToPose) {
+                                tagDrivesStarted.incrementAndGet();
+                            }
+                        });
         robot(RobotMode.TELEOPERATED, true);
         for (Push push :
                 List.of(
-                        new Push("away", 0.6, 0.0, 0.0),
-                        new Push("toward the driver", -0.6, 0.0, 0.0),
-                        new Push("left", 0.0, 0.6, 0.0),
-                        new Push("right", 0.0, -0.6, 0.0),
+                        new Push("away", 0.53, 0.0, 0.0),
+                        new Push("toward the driver", -0.53, 0.0, 0.0),
+                        new Push("left", 0.0, 0.53, 0.0),
+                        new Push("right", 0.0, -0.53, 0.0),
                         // Neither axis is past halfway, but the stick is (0.57 from center).
                         new Push("diagonal", 0.4, 0.4, 0.0),
                         new Push("turn left", 0.0, 0.0, 0.53),
@@ -281,17 +291,15 @@ final class DriverControlsSim {
 
             // Already pushed when X is pressed: the drive never starts, not even for one loop.
             placeInFrontOfTag.run();
+            tagDrivesStarted.set(0);
             sticks(push.away(), push.left(), push.turnLeft());
             loops.run(1);
-            driver.setXButton(true);
-            driver.notifyNewData();
-            for (int i = 0; i < 5; i++) {
-                loops.run(1);
-                assertSticksDrive(name + " before X is pressed, loop " + i);
-            }
+            button(driver::setXButton, true);
+            assertSticksDrive(name + " before X is pressed");
             sticks(0.0, 0.0, 0.0);
             loops.run(10);
             assertSticksDrive(name + " before X, then let go with X still held");
+            assertEquals(0, tagDrivesStarted.get(), name + " before X is pressed: drives started");
             button(driver::setXButton, false);
         }
         robot(RobotMode.TELEOPERATED, false);
