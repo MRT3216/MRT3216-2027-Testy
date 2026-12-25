@@ -1,6 +1,7 @@
 package frc.robot;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -9,6 +10,7 @@ import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
+import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.List;
@@ -60,6 +62,27 @@ class BuildSetupTest {
         assertTrue(result.output().contains("lib/ is empty"), result.output());
         assertTrue(
                 result.output().contains("git submodule update --init --recursive"), result.output());
+        // A ZIP user may have edits in the old folder, so it must not say to delete it.
+        assertTrue(result.output().contains("into a new folder, then copy over"), result.output());
+        assertFalse(result.output().contains("delete"), result.output());
+    }
+
+    /** Otherwise Gradle can reuse an old test result after only the field file changed. */
+    @Test
+    void aChangedDeployFileRunsTheTestsAgain() throws Exception {
+        checkOutLib();
+        Path layout = copy.resolve("src/main/deploy/apriltags/official-test.json");
+        Files.createDirectories(layout.getParent());
+        Files.writeString(layout, "{}");
+        Files.writeString(
+                copy.resolve("build.gradle"),
+                "\ntasks.register('listTestInputs') { doLast { test.inputs.files.each { println it } } }\n",
+                StandardOpenOption.APPEND);
+
+        Result result = gradle("listTestInputs");
+
+        assertEquals(0, result.exitCode(), result.output());
+        assertTrue(result.output().contains(layout.getFileName().toString()), result.output());
     }
 
     @Test
@@ -94,7 +117,12 @@ class BuildSetupTest {
     }
 
     private void checkOutLib() throws IOException {
-        copyIntoProject("lib");
+        // Only what Gradle's setup reads: copying all of lib/ on every run would fill the build folder.
+        copyIntoProject("lib/mrtlib.gradle");
+        copyIntoProject("lib/mrtlib-portable.gradle");
+        copyIntoProject("lib/vendordeps");
+        Files.createDirectories(copy.resolve("lib/src/main/java"));
+        Files.createDirectories(copy.resolve("lib/src/portable/java"));
     }
 
     private void copyIntoProject(String name) throws IOException {
