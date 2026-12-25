@@ -48,8 +48,9 @@ The full submodule cheat sheet (pulling, updating the lib, changing lib code) is
 A and B also work when they are already held as teleop starts; they do nothing during auto. X must be
 pressed after the robot is enabled, so enabling never makes the robot drive itself.
 
-While X is held, pushing either stick past halfway cancels the drive and gives the driver control at
-once. Press X again to restart it. X does nothing if a stick is already past halfway.
+While X is held, pushing the left stick past halfway in any direction, or the right stick past halfway
+to the side, cancels the drive and gives the driver control at once. Press X again to restart it. X
+does nothing if a stick is already pushed that far.
 
 X does nothing until a camera has confirmed the robot's position and heading within the last second,
 and the Driver Station prints why. `Vision/Confirmation` in the log shows whether the position is confirmed.

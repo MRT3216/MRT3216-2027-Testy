@@ -14,6 +14,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import org.mrt3216.lib.auto.DriveToPose;
 import org.mrt3216.lib.drive.SwerveDrive;
+import org.wpilib.command2.Command;
 import org.wpilib.command2.CommandScheduler;
 import org.wpilib.hardware.hal.AllianceStationID;
 import org.wpilib.hardware.hal.RobotMode;
@@ -49,9 +50,24 @@ final class DriverControlsSim {
     private final Loops loops;
     private final XboxControllerSim driver = new XboxControllerSim(0);
 
+    /** How often a drive to a tag started, and how many loops one has driven the robot. */
+    private final AtomicInteger tagDrivesStarted = new AtomicInteger();
+
+    private final AtomicInteger tagDriveLoops = new AtomicInteger();
+
     DriverControlsSim(SwerveDrive drive, Loops loops) {
         this.drive = drive;
         this.loops = loops;
+        CommandScheduler.getInstance().onCommandInitialize(countTagDrives(tagDrivesStarted));
+        CommandScheduler.getInstance().onCommandExecute(countTagDrives(tagDriveLoops));
+    }
+
+    private static Consumer<Command> countTagDrives(AtomicInteger count) {
+        return command -> {
+            if (command instanceof DriveToPose) {
+                count.incrementAndGet();
+            }
+        };
     }
 
     private void robot(RobotMode mode, boolean enabled) throws InterruptedException {
@@ -98,8 +114,12 @@ final class DriverControlsSim {
         };
     }
 
-    /** A and B work when they were already down as the robot was enabled; X needs a new press. */
-    void checkButtonsHeldBeforeEnable() throws InterruptedException {
+    /**
+     * A and B work when they were already down as the robot was enabled; X needs a new press.
+     *
+     * @param placeInFrontOfTag puts the enabled robot where X drives to a tag
+     */
+    void checkButtonsHeldBeforeEnable(PlaceRobot placeInFrontOfTag) throws InterruptedException {
         Map<String, Consumer<Boolean>> holdButtons =
                 Map.of("A", driver::setAButton, "B", driver::setBButton);
         for (String name : holdButtons.keySet()) {
@@ -138,10 +158,17 @@ final class DriverControlsSim {
         }
 
         // X drives the robot by itself, so enabling must never start it.
+        robot(RobotMode.TELEOPERATED, true);
+        placeInFrontOfTag.run();
+        button(driver::setXButton, true);
+        assertButtonHasTheDrive("X in front of a tag, so only enabling differs below");
+        button(driver::setXButton, false);
         robot(RobotMode.TELEOPERATED, false);
         button(driver::setXButton, true);
+        tagDrivesStarted.set(0);
         robot(RobotMode.TELEOPERATED, true);
         assertSticksDrive("X held since before teleop");
+        assertEquals(0, tagDrivesStarted.get(), "X held since before teleop: drives started");
         button(driver::setXButton, false);
         button(driver::setXButton, true);
         assertButtonHasTheDrive("X pressed again");
@@ -186,15 +213,15 @@ final class DriverControlsSim {
 
                 holdMenu(10);
                 assertHeading(turned, where + ", 0.2 s press");
-                holdMenu(22);
-                assertHeading(turned, where + ", 0.44 s press");
+                holdMenu(24);
+                assertHeading(turned, where + ", 0.48 s press");
                 for (int tap = 0; tap < 4; tap++) {
                     holdMenu(10);
                 }
                 assertHeading(turned, where + ", several short presses in a row");
 
-                holdMenu(30);
-                assertHeading(awayFromDriver, where + ", 0.6 s hold");
+                holdMenu(27);
+                assertHeading(awayFromDriver, where + ", 0.54 s hold");
 
                 setHeading(turned);
                 driver.setMenuButton(true);
@@ -243,14 +270,6 @@ final class DriverControlsSim {
      * @param placeInFrontOfTag puts the enabled robot where X drives to a tag
      */
     void checkFirmPushCancelsTheDriveToATag(PlaceRobot placeInFrontOfTag) throws InterruptedException {
-        AtomicInteger tagDrivesStarted = new AtomicInteger();
-        CommandScheduler.getInstance()
-                .onCommandInitialize(
-                        command -> {
-                            if (command instanceof DriveToPose) {
-                                tagDrivesStarted.incrementAndGet();
-                            }
-                        });
         robot(RobotMode.TELEOPERATED, true);
         for (Push push :
                 List.of(
@@ -275,8 +294,10 @@ final class DriverControlsSim {
             driver.setRightY(0.0);
             assertTrue(drivingToATag(), name + " less than halfway: X keeps driving");
 
+            int before = tagDriveLoops.get();
             sticks(push.away(), push.left(), push.turnLeft());
-            loops.run(2);
+            loops.run(1);
+            assertEquals(before, tagDriveLoops.get(), name + ": loops the tag drive still ran");
             assertSticksDrive(name);
             assertFollows(push);
             sticks(0.0, 0.0, 0.0);
@@ -302,6 +323,15 @@ final class DriverControlsSim {
             assertEquals(0, tagDrivesStarted.get(), name + " before X is pressed: drives started");
             button(driver::setXButton, false);
         }
+
+        // Exactly halfway is not past it.
+        placeInFrontOfTag.run();
+        button(driver::setXButton, true);
+        sticks(0.5, 0.0, 0.5);
+        loops.run(3);
+        assertTrue(drivingToATag(), "both sticks exactly halfway: X keeps driving");
+        sticks(0.0, 0.0, 0.0);
+        button(driver::setXButton, false);
         robot(RobotMode.TELEOPERATED, false);
     }
 }

@@ -73,6 +73,9 @@ public class RobotContainer implements RobotBody {
 
     private final CommandXboxController driver = new CommandXboxController(0);
 
+    /** A stick was pushed firmly since X was pressed (see {@link #xHeldWithoutAFirmPush}). */
+    private boolean pushedDuringX = false;
+
     // Inputs for the camera mount check (see configureBindings)
     private final LoggedTunableNumber checkCamera = new LoggedTunableNumber("TransformCheck/Camera", 0);
     private final LoggedTunableNumber checkTagId = new LoggedTunableNumber("TransformCheck/TagId", 1);
@@ -261,19 +264,16 @@ public class RobotContainer implements RobotBody {
         // Latch the target on press. The proxy only takes the drive when a valid target exists.
         // The guard also cancels the command if a practice tag map trips the field interlock.
         // With no recent camera confirmation of the robot's position, X does nothing.
-        // A firm stick push ends the drive, and it stays ended until X is pressed again: whileTrue
-        // does not restart a command that finished. With a stick already pushed, it does not start.
+        // A firm stick push ends the drive, and it stays ended until X is pressed again.
         // Not whileDriverEnabled: the robot must not drive itself as soon as it is enabled.
         tagMapInterlock
-                .guard(driver.x())
+                .guard(new Trigger(this::xHeldWithoutAFirmPush))
                 .whileTrue(
                         TagApproach.latchedApproach(
                                 this::tagApproachTarget,
                                 target ->
                                         new DriveToPose(
-                                                drive, () -> target, TeleopTuning.tagApproachConfig(), false))
-                                .until(this::driverPushesAStickFirmly)
-                                .unless(this::driverPushesAStickFirmly));
+                                                drive, () -> target, TeleopTuning.tagApproachConfig(), false)));
 
         // View (in Utility mode, robot at a measured pose facing a tag): check a camera's CAD
         // mount. Set the pose, tag and camera under /Tuning/TransformCheck first; results are
@@ -306,6 +306,17 @@ public class RobotContainer implements RobotBody {
                                                                 AllianceFlipUtil.apply(Rotation2d.ZERO))),
                                         drive)
                                 .ignoringDisable(true));
+    }
+
+    /**
+     * True while X is held, until a stick is pushed firmly; then false until X is let go and pressed
+     * again. Part of the button, not an {@code until} on the command: the scheduler reads buttons
+     * before it runs commands, so the drive to the tag does not run even once more after the push.
+     */
+    private boolean xHeldWithoutAFirmPush() {
+        boolean held = driver.x().getAsBoolean();
+        pushedDuringX = held && (pushedDuringX || driverPushesAStickFirmly());
+        return held && !pushedDuringX;
     }
 
     /**
