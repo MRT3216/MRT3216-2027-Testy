@@ -7,26 +7,22 @@ The robot stays **disabled** the whole time and no wheel should move. Allow 20 m
 
 ## Part 1: is the fault there?
 
-1. Put the robot on blocks with all four wheels off the ground, battery above 12.3 V. One person stays
-   at the Driver Station with a hand on Enter (disable). Close Phoenix Tuner X.
-2. Check out this branch, run `git submodule update --init --recursive`, then WPILib: Deploy.
-3. Open the console. A line like this comes about every 10 seconds, and "robot code" goes on and off:
-   `normal: ok; 610 switches. So far: normal 0 of 1 starts stuck, fix 0 of 0, no result 0 and 0`
+1. Put the robot on blocks with all four wheels off the ground. Close Phoenix Tuner X.
+2. Clone this branch into a new folder with its submodule, and deploy it from there.
+3. In AdvantageScope, connect to the robot and open `/StartupCheck/Status`. It says in plain words what is
+   going on. The Driver Station console may show the same line.
 4. Do **not** enable. If someone does, that start stops itself and says so.
-5. Leave it for 15 minutes, until it has counted about 40 normal and 40 fix starts. Write down the last
-   line, and the time of any `stuck` line. Take a photo of the console.
-6. Redeploy Testy's normal code (`main`) before you do anything else.
+5. Wait about 15 minutes, until the status starts with `DONE` (40 starts of each kind).
+6. Deploy Testy's normal code from its normal folder before you do anything else.
 
-| Result | What it means |
+| Status starts with | What it means |
 | --- | --- |
-| Any normal start `stuck`, no fix start | The fault is real on Testy and the fix works. |
-| No stuck start in 40 of each | The fault is unlikely on Testy: under about 1 start in 13. In simulation 21 of 24 normal starts were stuck. It is not proof that it can't happen. |
-| Any fix start `stuck` | The fix does not work on the real robot. Keep the two safety rules and tell Daniel. |
-| `no answer from ... motors` or `no result` every time | The check can't reach the motors. It proves nothing; send the console text. |
+| `DONE: FAULT FOUND, AND THE FIX STOPS IT` | The fault is real on Testy and the fix works. |
+| `DONE: FAULT NOT SEEN` | The fault is unlikely on Testy: under about 1 start in 13. In simulation 21 of 24 normal starts were stuck. It is not proof that it can't happen. |
+| `DONE: THE FIX DID NOT WORK` | Keep the two safety rules and tell Daniel. |
+| `NO ANSWER` | The check can't read the motors, or real motors don't say what they follow while disabled. It proves nothing either way. |
 
-It is not known whether a real motor tells its control type while disabled, as a simulated one does. If
-`switches` is 0, or every motor is stuck from the first second, this check does not work on the real
-robot, and says nothing about the fault.
+Every start is also listed in `/home/systemcore/phoenix-startup-check.csv` on the robot.
 
 ## Part 2: does Testy still drive well with the fix?
 
