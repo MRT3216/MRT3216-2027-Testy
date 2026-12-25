@@ -19,7 +19,7 @@ if (!file('lib/mrtlib.gradle').exists()) {
         "lib/ is empty: the MRT3216-Lib submodule is not checked out.\n" +
         "Run this in the robot repo, then build again:\n\n" +
         "    git submodule update --init --recursive\n\n" +
-        "Downloaded a ZIP? That can't be fixed: delete the folder and clone it with git.")
+        "Downloaded a ZIP? That can't work: clone the repo with git into a new folder, then copy over any edits you made.")
 }
 apply from: 'lib/mrtlib.gradle'
 
@@ -118,6 +118,8 @@ dependencies {
 test {
     useJUnitPlatform()
     inputs.files('build.gradle', 'settings.gradle') // BuildSetupTest runs them
+    // Tests read the field layout and paths from here, so a changed or deleted file must run them again.
+    inputs.files(fileTree('src/main/deploy')).withPathSensitivity(PathSensitivity.RELATIVE)
     systemProperty 'junit.jupiter.extensions.autodetection.enabled', 'true'
 }
 
