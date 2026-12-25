@@ -105,7 +105,7 @@ final class DriverControlsSim {
     /** The robot's turn in degrees and distance in meters while both sticks are pushed for 0.4 s. */
     private double[] pushBothSticks() throws InterruptedException {
         Pose2d before = drive.getPose();
-        sticks(0.8, 0.0, 0.9);
+        sticks(0.8, 0.8, 0.9);
         loops.run(20);
         Pose2d after = drive.getPose();
         sticks(0.0, 0.0, 0.0);
@@ -114,6 +114,60 @@ final class DriverControlsSim {
             Math.abs(after.getRotation().minus(before.getRotation()).getDegrees()),
             after.getTranslation().getDistance(before.getTranslation())
         };
+    }
+
+    /** The sticks do nothing for the rest of auto once the auto has finished, or if there was none. */
+    void checkSticksDoNothingInAuto() throws InterruptedException {
+        robot(RobotMode.AUTONOMOUS, true);
+        CommandScheduler.getInstance().schedule(Commands.runOnce(() -> {}, drive));
+        loops.run(20); // the auto is over and the robot has stopped
+        for (double[] push :
+                new double[][] {{1.0, 0.0, 0.0}, {0.0, 1.0, 0.0}, {0.0, 0.0, 1.0}, {-1.0, -1.0, -1.0}}) {
+            Pose2d before = drive.getPose();
+            sticks(push[0], push[1], push[2]);
+            loops.run(20);
+            Pose2d after = drive.getPose();
+            String name = "in auto, sticks away " + push[0] + ", left " + push[1] + ", turn " + push[2];
+            double moved = after.getTranslation().getDistance(before.getTranslation());
+            assertTrue(moved < STILL_METERS, name + ": moved " + moved + " m");
+            double turned = Math.abs(after.getRotation().minus(before.getRotation()).getDegrees());
+            assertTrue(turned < STILL_DEGREES, name + ": turned " + turned + " degrees");
+        }
+        sticks(0.0, 0.0, 0.0);
+        robot(RobotMode.TELEOPERATED, true);
+        double[] moved = pushBothSticks();
+        assertTrue(moved[1] > STILL_METERS, "in teleop the sticks drive again, moved " + moved[1]);
+        assertTrue(moved[0] > STILL_DEGREES, "in teleop the sticks turn again, turned " + moved[0]);
+        robot(RobotMode.TELEOPERATED, false);
+    }
+
+    /**
+     * Menu held since auto does not reset the heading in teleop, however long it is held. A new press
+     * does. Call on the blue alliance with the cameras off.
+     */
+    void checkMenuHeldSinceAuto() throws InterruptedException {
+        Rotation2d turned = Rotation2d.fromDegrees(138.0);
+        robot(RobotMode.AUTONOMOUS, true);
+        setHeading(turned);
+        driver.setMenuButton(true);
+        driver.notifyNewData();
+        loops.run(3);
+        robot(RobotMode.TELEOPERATED, true);
+        loops.run(60);
+        assertHeading(turned, "Menu held since auto, 1.2 s into teleop");
+        driver.setMenuButton(false);
+        driver.notifyNewData();
+        loops.run(3);
+        holdMenu(27);
+        assertHeading(Rotation2d.ZERO, "Menu pressed again in teleop");
+
+        // A holds a heading from before the reset, so it must not go on after it (see the README).
+        button(driver::setAButton, true);
+        assertButtonHasTheDrive("A before a heading reset");
+        holdMenu(27);
+        assertSticksDrive("A still held after a heading reset");
+        button(driver::setAButton, false);
+        robot(RobotMode.TELEOPERATED, false);
     }
 
     /**

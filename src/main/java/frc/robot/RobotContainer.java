@@ -76,6 +76,9 @@ public class RobotContainer implements RobotBody {
     /** X must be let go and pressed again before it works (see {@link #xMayDrive}). */
     private boolean xNeedsANewPress = false;
 
+    /** Menu was held during auto, so it must be let go and pressed again before it works. */
+    private boolean menuNeedsANewPress = false;
+
     // Inputs for the camera mount check (see configureBindings)
     private final LoggedTunableNumber checkCamera = new LoggedTunableNumber("TransformCheck/Camera", 0);
     private final LoggedTunableNumber checkTagId = new LoggedTunableNumber("TransformCheck/TagId", 1);
@@ -237,14 +240,19 @@ public class RobotContainer implements RobotBody {
     }
 
     private void configureBindings() {
-        // Left stick drives (field relative), right stick X turns.
+        // Left stick drives (field relative), right stick X turns. In auto the sticks count as let go:
+        // this command also runs when an auto has finished early, or when none was chosen.
         drive.setDefaultCommand(
                 DriveCommands.joystickDrive(
                         drive,
                         DriveConstants.TELEOP,
-                        () -> -driver.getLeftY(),
-                        () -> -driver.getLeftX(),
-                        () -> TeleopTuning.scaleTurnStick(-driver.getRightX(), DriveConstants.TELEOP.deadband())));
+                        () -> autoIsRunning() ? 0.0 : -driver.getLeftY(),
+                        () -> autoIsRunning() ? 0.0 : -driver.getLeftX(),
+                        () ->
+                                autoIsRunning()
+                                        ? 0.0
+                                        : TeleopTuning.scaleTurnStick(
+                                                -driver.getRightX(), DriveConstants.TELEOP.deadband())));
 
         // A (hold): keep driving, but hold the heading snapped to the nearest 45 degrees.
         whileDriverEnabled(driver.a())
@@ -300,8 +308,8 @@ public class RobotContainer implements RobotBody {
         // Menu (Start), held for half a second: reset the heading so the robot's front faces away
         // from our driver station. A stray press would leave the sticks steering the wrong way, so a
         // quick one does nothing. Works while disabled, but not during auto, which it would end.
-        driver.menu()
-                .and(() -> !autoIsRunning())
+        // It ends A, B or X until that button is pressed again: A holds a heading from before the reset.
+        new Trigger(this::menuMayReset)
                 .debounce(TeleopTuning.HEADING_RESET_HOLD_SECS)
                 .onTrue(
                         Commands.runOnce(
@@ -325,6 +333,13 @@ public class RobotContainer implements RobotBody {
         boolean held = driver.x().getAsBoolean();
         xNeedsANewPress = held && (xNeedsANewPress || driverPushesAStickFirmly() || autoIsRunning());
         return held && !xNeedsANewPress;
+    }
+
+    /** True while Menu is held, unless it was held during auto: then it needs a new press. */
+    private boolean menuMayReset() {
+        boolean held = driver.menu().getAsBoolean();
+        menuNeedsANewPress = held && (menuNeedsANewPress || autoIsRunning());
+        return held && !menuNeedsANewPress;
     }
 
     /**

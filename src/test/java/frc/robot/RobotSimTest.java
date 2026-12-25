@@ -236,6 +236,8 @@ class RobotSimTest {
         controls.checkButtonsDuringAuto(placeInFrontOfTag);
         setCamerasOn(false, container);
         controls.checkMenuNeedsAHold();
+        controls.checkMenuHeldSinceAuto();
+        controls.checkSticksDoNothingInAuto();
         setCamerasOn(true, container);
         controls.checkFirmPushCancelsTheDriveToATag(placeInFrontOfTag);
     }
