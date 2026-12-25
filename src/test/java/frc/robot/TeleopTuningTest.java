@@ -4,6 +4,7 @@
 package frc.robot;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import frc.robot.constants.DriveConstants;
 import frc.robot.constants.TeleopTuning;
@@ -20,9 +21,17 @@ class TeleopTuningTest {
     }
 
     @Test
-    void fullStickRequestsHalfTheNormalTurnRateInEitherDirection() {
-        assertEquals(0.5, cappedRotation(1.0), EPS);
-        assertEquals(-0.5, cappedRotation(-1.0), EPS);
+    void turnRateFractionIsAboveZeroAndAtMostOne() {
+        assertTrue(
+                TeleopTuning.TURN_RATE_FRACTION > 0.0 && TeleopTuning.TURN_RATE_FRACTION <= 1.0,
+                "TURN_RATE_FRACTION in TeleopTuning.java must be above 0 and at most 1, but is "
+                        + TeleopTuning.TURN_RATE_FRACTION);
+    }
+
+    @Test
+    void fullStickRequestsTheChosenFractionOfTheNormalTurnRateInEitherDirection() {
+        assertEquals(TeleopTuning.TURN_RATE_FRACTION, cappedRotation(1.0), EPS);
+        assertEquals(-TeleopTuning.TURN_RATE_FRACTION, cappedRotation(-1.0), EPS);
     }
 
     @Test
@@ -31,7 +40,10 @@ class TeleopTuningTest {
             assertEquals(0.0, cappedRotation(stick), EPS);
         }
         for (double stick : new double[] {-0.6, -DEADBAND - 0.01, DEADBAND + 0.01, 0.6}) {
-            assertEquals(0.5 * ControllerUtil.shapeRotation(stick, DEADBAND), cappedRotation(stick), EPS);
+            assertEquals(
+                    TeleopTuning.TURN_RATE_FRACTION * ControllerUtil.shapeRotation(stick, DEADBAND),
+                    cappedRotation(stick),
+                    EPS);
         }
     }
 
