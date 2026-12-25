@@ -42,7 +42,7 @@ The full submodule cheat sheet (pulling, updating the lib, changing lib code) is
 | A (hold) | Hold heading, snapped to the nearest 45 degrees |
 | B (hold) | Lock wheels in an X |
 | X (hold) | Drive to 1 m in front of the nearest AprilTag that faces the robot (vision accuracy check) |
-| Start | Reset heading: robot front faces away from our driver station |
+| Menu (Start) (hold half a second) | Reset heading: robot front faces away from our driver station. A quick press does nothing |
 | View | Camera mount check (see below) |
 
 A and B also work when they are already held as teleop starts; they do nothing during auto. X must be

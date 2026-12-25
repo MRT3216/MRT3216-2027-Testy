@@ -286,8 +286,11 @@ public class RobotContainer implements RobotBody {
                                                                 Rotation2d.fromDegrees(checkRobotDeg.get()))),
                                 java.util.Set.of(vision)));
 
-        // Menu (Start): reset the heading so the robot's front faces away from our driver station.
+        // Menu (Start), held for half a second: reset the heading so the robot's front faces away
+        // from our driver station. A stray press would leave the sticks steering the wrong way, so a
+        // quick one does nothing. Works while disabled.
         driver.menu()
+                .debounce(TeleopTuning.HEADING_RESET_HOLD_SECS)
                 .onTrue(
                         Commands.runOnce(
                                         () ->
@@ -312,7 +315,7 @@ public class RobotContainer implements RobotBody {
                     "X (drive to tag) ignored, no recent vision: "
                             + (Double.isNaN(age)
                                     ? "no camera agrees with the robot's position and heading. Show it a tag; if that does"
-                                            + " not help, reset the heading."
+                                            + " not help, hold Menu to reset the heading."
                                     : String.format(
                                             "a camera last confirmed the robot's position %.1f s ago.", age)),
                     false);

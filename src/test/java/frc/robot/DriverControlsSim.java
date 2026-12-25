@@ -3,6 +3,7 @@
 
 package frc.robot;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -10,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.Map;
 import java.util.function.Consumer;
 import org.mrt3216.lib.drive.SwerveDrive;
+import org.wpilib.hardware.hal.AllianceStationID;
 import org.wpilib.hardware.hal.RobotMode;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
@@ -133,6 +135,66 @@ final class DriverControlsSim {
         button(driver::setXButton, true);
         assertButtonHasTheDrive("X pressed again");
         button(driver::setXButton, false);
+        robot(RobotMode.TELEOPERATED, false);
+    }
+
+    private void setHeading(Rotation2d heading) {
+        drive.setPose(new Pose2d(drive.getPose().getTranslation(), heading));
+    }
+
+    private void holdMenu(int loopCount) throws InterruptedException {
+        driver.setMenuButton(true);
+        driver.notifyNewData();
+        loops.run(loopCount);
+        driver.setMenuButton(false);
+        driver.notifyNewData();
+        loops.run(3);
+    }
+
+    private void assertHeading(Rotation2d expected, String when) {
+        double off = drive.getRotation().minus(expected).getDegrees();
+        assertEquals(0.0, off, STILL_DEGREES, when + ": degrees off the expected heading");
+    }
+
+    /**
+     * Menu resets the heading only after half a second, once per hold, on both alliances, enabled and
+     * disabled. The cameras must be off, so nothing else moves the heading.
+     */
+    void checkMenuNeedsAHold() throws InterruptedException {
+        for (AllianceStationID station :
+                new AllianceStationID[] {AllianceStationID.RED_1, AllianceStationID.BLUE_1}) {
+            DriverStationSim.setAllianceStationId(station);
+            Rotation2d awayFromDriver =
+                    station == AllianceStationID.RED_1 ? Rotation2d.PI : Rotation2d.ZERO;
+            Rotation2d turned = awayFromDriver.plus(Rotation2d.fromDegrees(138.0));
+            for (boolean enabled : new boolean[] {false, true}) {
+                String where = station + (enabled ? " enabled" : " disabled");
+                robot(RobotMode.TELEOPERATED, enabled);
+                setHeading(turned);
+                loops.run(3);
+
+                holdMenu(10);
+                assertHeading(turned, where + ", 0.2 s press");
+                holdMenu(22);
+                assertHeading(turned, where + ", 0.44 s press");
+                for (int tap = 0; tap < 4; tap++) {
+                    holdMenu(10);
+                }
+                assertHeading(turned, where + ", several short presses in a row");
+
+                holdMenu(30);
+                assertHeading(awayFromDriver, where + ", 0.6 s hold");
+
+                setHeading(turned);
+                driver.setMenuButton(true);
+                driver.notifyNewData();
+                loops.run(30);
+                assertHeading(awayFromDriver, where + ", still held after 0.6 s");
+                setHeading(turned);
+                holdMenu(60);
+                assertHeading(turned, where + ", held on after the reset: no second reset");
+            }
+        }
         robot(RobotMode.TELEOPERATED, false);
     }
 }

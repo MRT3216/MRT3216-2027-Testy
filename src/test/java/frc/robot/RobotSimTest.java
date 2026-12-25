@@ -229,6 +229,9 @@ class RobotSimTest {
         CommandScheduler.getInstance().schedule(AutoBuilder.resetOdom(spotFacingATag()));
         loops(container, CONFIRM_LOOPS);
         controls.checkButtonsHeldBeforeEnable();
+        setCamerasOn(false, container);
+        controls.checkMenuNeedsAHold();
+        setCamerasOn(true, container);
     }
 
     @Test
