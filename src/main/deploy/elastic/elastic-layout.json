@@ -21,7 +21,7 @@
             }
           },
           {
-            "title": "The robot will run",
+            "title": "Auto the robot has",
             "x": 0.0,
             "y": 128.0,
             "width": 384.0,
@@ -34,7 +34,7 @@
             }
           },
           {
-            "title": "2. Alliance color",
+            "title": "2. Alliance (ignore if station is 0)",
             "x": 384.0,
             "y": 0.0,
             "width": 384.0,
@@ -51,7 +51,7 @@
             }
           },
           {
-            "title": "Station (0 = alliance unknown)",
+            "title": "Station (0 = unknown, runs as blue)",
             "x": 384.0,
             "y": 128.0,
             "width": 384.0,
@@ -64,11 +64,11 @@
             }
           },
           {
-            "title": "3. Position confirmed? Check it on the map",
+            "title": "3. Cameras agree? Check start on map",
             "x": 768.0,
             "y": 0.0,
             "width": 384.0,
-            "height": 256.0,
+            "height": 128.0,
             "type": "Boolean Box",
             "properties": {
               "topic": "/AdvantageKit/RealOutputs/Vision/Confirmation/Confirmed",
@@ -84,25 +84,25 @@
             "title": "Battery volts",
             "x": 1152.0,
             "y": 0.0,
-            "width": 384.0,
+            "width": 256.0,
             "height": 128.0,
             "type": "Voltage View",
             "properties": {
               "topic": "/AdvantageKit/SystemStats/BatteryVoltage",
               "period": 0.06,
               "data_type": "double",
-              "min_value": 11.5,
+              "min_value": 10.5,
               "max_value": 13.5,
-              "divisions": 5,
+              "divisions": 4,
               "inverted": false,
               "orientation": "horizontal"
             }
           },
           {
-            "title": "Field connected",
-            "x": 1152.0,
-            "y": 128.0,
-            "width": 384.0,
+            "title": "FMS",
+            "x": 1408.0,
+            "y": 0.0,
+            "width": 128.0,
             "height": 128.0,
             "type": "Boolean Box",
             "properties": {
@@ -111,8 +111,8 @@
               "data_type": "boolean",
               "true_color": 4283215696,
               "false_color": 4284572001,
-              "true_icon": "None",
-              "false_icon": "None"
+              "true_icon": "Checkmark",
+              "false_icon": "X"
             }
           },
           {
@@ -140,7 +140,7 @@
           {
             "title": "Gyro",
             "x": 768.0,
-            "y": 256.0,
+            "y": 128.0,
             "width": 192.0,
             "height": 128.0,
             "type": "Boolean Box",
@@ -157,7 +157,7 @@
           {
             "title": "USB 0 is a gamepad",
             "x": 960.0,
-            "y": 256.0,
+            "y": 128.0,
             "width": 192.0,
             "height": 128.0,
             "type": "Boolean Box",
@@ -174,7 +174,7 @@
           {
             "title": "Center_Cam",
             "x": 1152.0,
-            "y": 256.0,
+            "y": 128.0,
             "width": 192.0,
             "height": 128.0,
             "type": "Boolean Box",
@@ -191,7 +191,7 @@
           {
             "title": "Back_Cam",
             "x": 1344.0,
-            "y": 256.0,
+            "y": 128.0,
             "width": 192.0,
             "height": 128.0,
             "type": "Boolean Box",
@@ -208,9 +208,9 @@
           {
             "title": "Robot alerts",
             "x": 768.0,
-            "y": 384.0,
+            "y": 256.0,
             "width": 384.0,
-            "height": 256.0,
+            "height": 384.0,
             "type": "Alerts",
             "properties": {
               "topic": "/AdvantageKit/RealOutputs/Alerts",
@@ -220,9 +220,9 @@
           {
             "title": "Driver Station alerts",
             "x": 1152.0,
-            "y": 384.0,
+            "y": 256.0,
             "width": 384.0,
-            "height": 256.0,
+            "height": 384.0,
             "type": "Alerts",
             "properties": {
               "topic": "/AdvantageKit/RealOutputs/AlertGroups/DriverStation",
@@ -254,7 +254,7 @@
             }
           },
           {
-            "title": "Alliance",
+            "title": "Alliance (ignore if 0)",
             "x": 0.0,
             "y": 320.0,
             "width": 256.0,
@@ -284,7 +284,7 @@
             }
           },
           {
-            "title": "Position confirmed",
+            "title": "Cameras agree on position",
             "x": 0.0,
             "y": 448.0,
             "width": 512.0,
@@ -327,10 +327,22 @@
             "x": 1216.0,
             "y": 0.0,
             "width": 320.0,
-            "height": 640.0,
+            "height": 384.0,
             "type": "Alerts",
             "properties": {
               "topic": "/AdvantageKit/RealOutputs/Alerts",
+              "period": 0.06
+            }
+          },
+          {
+            "title": "Driver Station alerts",
+            "x": 1216.0,
+            "y": 384.0,
+            "width": 320.0,
+            "height": 256.0,
+            "type": "Alerts",
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/AlertGroups/DriverStation",
               "period": 0.06
             }
           },
@@ -892,7 +904,7 @@
             }
           },
           {
-            "title": "Position confirmed",
+            "title": "Cameras agree",
             "x": 384.0,
             "y": 0.0,
             "width": 192.0,
@@ -920,7 +932,7 @@
               "period": 0.06,
               "data_type": "boolean",
               "true_color": 4294198070,
-              "false_color": 4283215696,
+              "false_color": 4284572001,
               "true_icon": "None",
               "false_icon": "None"
             }
@@ -952,7 +964,7 @@
             }
           },
           {
-            "title": "Where the robot thinks it is",
+            "title": "Where the robot thinks it is (small robot = path target)",
             "x": 0.0,
             "y": 256.0,
             "width": 768.0,
@@ -974,7 +986,7 @@
             }
           },
           {
-            "title": "Mount check: 0 Center, 1 Back",
+            "title": "Mount check: 0 or 1, Enter",
             "x": 768.0,
             "y": 0.0,
             "width": 256.0,
@@ -984,7 +996,7 @@
               "topic": "/Tuning/TransformCheck/Camera",
               "period": 0.06,
               "data_type": "double",
-              "show_submit_button": true
+              "show_submit_button": false
             }
           },
           {

@@ -59,16 +59,20 @@ bumped touchpad can't move a tile. Changing tabs is manual: click **Drive** befo
 | Tab | Who it is for |
 |---|---|
 | Before match | Drive team: pick the auto, check the alliance, position, controller, cameras and battery |
-| Drive | Driver and coach: match clock, alliance, position confirmed, map, alerts |
+| Drive | Driver and coach: match clock, alliance, map, whether the cameras agree, alerts |
 | Pit check | Pit crew: every drive motor and encoder, computer load, which code is on the robot |
-| Testing | Programmers: camera checks, return check, drive to tag, battery graph. The number boxes need `Constants.tuningMode` |
+| Testing | Programmers: camera checks, return check, drive to tag, battery graph. The number boxes need `Constants.tuningMode`; press Enter after each one |
 
 Things to know:
 
 - **Alliance** shows red when the alliance is unknown (our code then drives as blue). Station 0 means
   unknown.
-- **Position confirmed** means a camera agrees with the position the robot believes. It does not mean
-  the robot is on the right starting spot: check the map.
+- **Cameras agree** means a camera agrees with the position the robot believes. It does not mean the
+  robot is on the right starting spot, so compare the map with the auto you picked. It also does not
+  promise that X will drive to a tag, which needs a tag in range too.
+- **Auto the robot has** is the name the robot received. Check it after changing the auto, and again
+  after a reconnect or new code.
+- **Center_Cam** and **Back_Cam** mean the camera is connected, not that its readings are being used.
 - **Match time** shows a red -1 when no match timer is running.
 - An empty tile means the robot is not sending that value, or has not measured it yet.
 
