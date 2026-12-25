@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.nio.file.DirectoryStream;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -118,8 +119,13 @@ class BuildSetupTest {
 
     private void checkOutLib() throws IOException {
         // Only what Gradle's setup reads: copying all of lib/ on every run would fill the build folder.
-        copyIntoProject("lib/mrtlib.gradle");
-        copyIntoProject("lib/mrtlib-portable.gradle");
+        // Every Gradle file, because the lib can start reading one more: its own CI runs this test too.
+        try (DirectoryStream<Path> gradleFiles =
+                Files.newDirectoryStream(PROJECT.resolve("lib"), "*.gradle")) {
+            for (Path file : gradleFiles) {
+                copyIntoProject("lib/" + file.getFileName());
+            }
+        }
         copyIntoProject("lib/vendordeps");
         Files.createDirectories(copy.resolve("lib/src/main/java"));
         Files.createDirectories(copy.resolve("lib/src/portable/java"));
