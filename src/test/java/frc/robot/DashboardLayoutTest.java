@@ -13,6 +13,8 @@ import frc.robot.constants.VisionConstants;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
@@ -25,6 +27,8 @@ class DashboardLayoutTest {
     private static final double MAX_WIDTH = 1536;
 
     private static final double MAX_HEIGHT = 640;
+
+    private static final String OUTPUTS = "/AdvantageKit/RealOutputs/";
 
     @Test
     void hasTheFourTabs() throws IOException {
@@ -69,6 +73,33 @@ class DashboardLayoutTest {
                             .toList(),
                     tab);
         }
+    }
+
+    /** The Testing tab shows each camera's refused poses and its mount check, by index and by name. */
+    @Test
+    void testingTabCoversEveryCamera() throws IOException {
+        Set<String> expected = new TreeSet<>();
+        for (int i = 0; i < VisionConstants.allCameras().size(); i++) {
+            String mountCheck =
+                    OUTPUTS + "Vision/TransformCheck/" + VisionConstants.allCameras().get(i).name();
+            expected.add(OUTPUTS + "Vision/Camera" + i + "/RejectReasons");
+            expected.add(mountCheck + "/TranslationErrorCm");
+            expected.add(mountCheck + "/RotationErrorDeg");
+        }
+        assertEquals(
+                expected,
+                DashboardLayout.tiles().stream()
+                        .filter(tile -> tile.tab().equals("Testing"))
+                        .map(Tile::topic)
+                        .filter(topic -> topic.matches(OUTPUTS + "Vision/(TransformCheck/.*|Camera\\d+/.*)"))
+                        .collect(Collectors.toCollection(TreeSet::new)));
+    }
+
+    @Test
+    void uncheckedTopicsAreAllStillOnTheDashboard() throws IOException {
+        Set<String> unused = new TreeSet<>(DashboardLayout.NOT_IN_THE_SIM_TEST);
+        DashboardLayout.tiles().forEach(tile -> unused.remove(tile.topic()));
+        assertEquals(Set.of(), unused, "take these off NOT_IN_THE_SIM_TEST");
     }
 
     /** The field game, its origin and the robot size are repeated on each map: change them together. */

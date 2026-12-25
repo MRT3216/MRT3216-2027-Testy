@@ -69,6 +69,9 @@ final class DashboardLayout {
         List<Tile> tiles = new ArrayList<>();
         for (Map<String, Object> tab : (List<Map<String, Object>>) layout.get("tabs")) {
             Map<String, Object> grid = (Map<String, Object>) tab.get("grid_layout");
+            if (!((List<?>) grid.get("layouts")).isEmpty()) {
+                throw new IOException(tab.get("name") + " has a grouped tile, which these tests cannot read yet");
+            }
             for (Map<String, Object> tile : (List<Map<String, Object>>) grid.get("containers")) {
                 Map<String, Object> properties = (Map<String, Object>) tile.get("properties");
                 tiles.add(

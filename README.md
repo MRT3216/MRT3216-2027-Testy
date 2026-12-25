@@ -68,8 +68,9 @@ Things to know:
 - **Alliance** shows red when the alliance is unknown (our code then drives as blue). Station 0 means
   unknown.
 - **Position seen by a camera** means at least one camera agrees with the position the robot believes,
-  not that both do. It does not mean the robot is on the right starting spot, so compare the map with the auto you picked. It also does not
-  promise that X will drive to a tag, which needs a tag in range too.
+  not that both do. It does not mean the robot is on the right starting spot, so compare the map with
+  the auto you picked. It also does not promise that X will drive to a tag, which needs a tag in range
+  too.
 - **Auto the robot has** is the name the robot received. Check it after changing the auto, and again
   after a reconnect or new code.
 - **Center_Cam** and **Back_Cam** mean the camera is connected, not that its readings are being used.
