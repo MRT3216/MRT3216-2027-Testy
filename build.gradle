@@ -10,7 +10,8 @@ java {
     targetCompatibility = JavaVersion.VERSION_25
 }
 
-def ROBOT_MAIN_CLASS = "frc.robot.Main"
+// TEST BRANCH ONLY, never merge: runs the Phoenix start-up check instead of the robot code.
+def ROBOT_MAIN_CLASS = "frc.robot.startupcheck.PhoenixStartupCheck"
 
 // Shared team code from the MRT3216-Lib submodule (lib/). See lib/README.md.
 // mrtlib.gradle is inside the submodule, so its own "lib/ is empty" check can't run when lib/ is empty.
