@@ -4,10 +4,16 @@
 package frc.robot.vision;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.Comparator;
 import java.util.HashSet;
+import java.util.HexFormat;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -23,6 +29,12 @@ import org.wpilib.math.geometry.Rotation3d;
  * {@code src/main/deploy/apriltags/}, for a season newer than the WPILib version in use. Unlike a
  * practice map ({@link TagMap}), an official layout is trusted on a real field, so a file is checked
  * before it is used.
+ *
+ * <p>The comp bot has a copy. Both move to the lib later (MRT3216-Lib issue 160), so until then make a
+ * fix in both robots.
+ *
+ * <p>The code can't know where the tags really are. {@link #fingerprint} only proves that the file on the
+ * robot is the one that was converted and reviewed, not that WPILib's file was right.
  *
  * <p><b>Origin.</b> This robot's code, its PathPlanner paths and WPILib up to 2027 alpha 8 measure
  * from the right corner of the blue wall, with +X away from the blue drivers. From the 2027.1-1.0
@@ -68,6 +80,7 @@ public record OfficialField(Field field, String name, Optional<String> loadError
      * @param tagCount how many tags the file must have
      * @param lengthMeters the field length the file must have
      * @param widthMeters the field width the file must have
+     * @param fingerprint the {@link #fingerprint} the file must have
      */
     public static OfficialField load(
             String file,
@@ -75,7 +88,8 @@ public record OfficialField(Field field, String name, Optional<String> loadError
             Fields builtIn,
             int tagCount,
             double lengthMeters,
-            double widthMeters) {
+            double widthMeters,
+            String fingerprint) {
         Field builtInField = Field.loadField(builtIn);
         if (file == null || file.isBlank()) {
             return new OfficialField(builtInField, builtInField.getName(), Optional.empty());
@@ -88,7 +102,9 @@ public record OfficialField(Field field, String name, Optional<String> loadError
                                 "the name must start with " + FILE_PREFIX + " and be a plain .json file name");
             } else {
                 Field field = Field.loadFromFile(deployDir.get().resolve(TagMap.FOLDER).resolve(file));
-                error = problemWith(field, tagCount, lengthMeters, widthMeters);
+                error =
+                        problemWith(field, tagCount, lengthMeters, widthMeters)
+                                .or(() -> fingerprintProblem(field, fingerprint));
                 if (error.isEmpty()) {
                     return new OfficialField(field, file, Optional.empty());
                 }
@@ -121,7 +137,7 @@ public record OfficialField(Field field, String name, Optional<String> loadError
             }
             if (pose.getZ() <= 0.0 || pose.getZ() > MAX_TAG_HEIGHT_METERS) {
                 return Optional.of(
-                        String.format("tag %d is at a height of %.3f m", tag.getID(), pose.getZ()));
+                        String.format(Locale.ROOT, "tag %d is at a height of %.3f m", tag.getID(), pose.getZ()));
             }
         }
         if (tags.size() != tagCount) {
@@ -132,6 +148,7 @@ public record OfficialField(Field field, String name, Optional<String> loadError
                 && Math.abs(field.getFieldWidth() - widthMeters) <= SIZE_TOLERANCE_METERS)) {
             return Optional.of(
                     String.format(
+                            Locale.ROOT,
                             "its field is %.3f x %.3f m, expected %.3f x %.3f m",
                             field.getFieldLength(), field.getFieldWidth(), lengthMeters, widthMeters));
         }
@@ -143,6 +160,54 @@ public record OfficialField(Field field, String name, Optional<String> loadError
                                     + " ./gradlew convertField");
             case UNKNOWN -> Optional.of("its tags do not fit on the field");
         };
+    }
+
+    private static Optional<String> fingerprintProblem(Field field, String expected) {
+        String actual = fingerprint(field);
+        return actual.equals(expected)
+                ? Optional.empty()
+                : Optional.of(
+                        "its fingerprint is "
+                                + actual
+                                + ", expected \""
+                                + expected
+                                + "\". Someone changed the file, or it is a different one");
+    }
+
+    /**
+     * A short code for the field size and every tag's ID, position and rotation, to the micrometer. Any
+     * change, such as two swapped IDs, gives a different code. It is worked out from the values and not the
+     * file's bytes, because Git can change a text file's line endings.
+     */
+    public static String fingerprint(Field field) {
+        StringBuilder text = new StringBuilder();
+        append(text, field.getFieldLength(), field.getFieldWidth());
+        field.getTags().stream()
+                .sorted(Comparator.comparingInt(FieldTag::getID))
+                .forEach(
+                        tag -> {
+                            Pose3d pose = tag.getPose();
+                            Quaternion q = pose.getRotation().getQuaternion();
+                            text.append(tag.getID()).append(' ');
+                            append(text, pose.getX(), pose.getY(), pose.getZ());
+                            append(text, q.getW(), q.getX(), q.getY(), q.getZ());
+                        });
+        try {
+            byte[] hash =
+                    MessageDigest.getInstance("SHA-256")
+                            .digest(text.toString().getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hash, 0, 8);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e); // Every Java has SHA-256.
+        }
+    }
+
+    private static void append(StringBuilder text, double... values) {
+        for (double value : values) {
+            String rounded = String.format(Locale.ROOT, "%.6f", value);
+            // Minus zero is the same place as zero, and a file does not keep the sign.
+            text.append(rounded.equals("-0.000000") ? "0.000000" : rounded).append(' ');
+        }
     }
 
     /** Works out where a layout is measured from, from which positions its tags cover. */
@@ -220,11 +285,15 @@ public record OfficialField(Field field, String name, Optional<String> loadError
         }
         Field converted = toBlueCorner(Field.loadFromFile(Path.of(args[0])));
         converted.serialize(out);
+        // Read back, so the fingerprint is of what the robot will read.
+        String fingerprint = fingerprint(Field.loadFromFile(out));
         System.out.printf(
-                "Wrote %s: %d tags, field %.3f x %.3f m, measured from the blue corner.%n",
+                Locale.ROOT,
+                "Wrote %s: %d tags, field %.3f x %.3f m, measured from the blue corner.%nFingerprint: %s%n",
                 out,
                 converted.getTags().size(),
                 converted.getFieldLength(),
-                converted.getFieldWidth());
+                converted.getFieldWidth(),
+                fingerprint);
     }
 }

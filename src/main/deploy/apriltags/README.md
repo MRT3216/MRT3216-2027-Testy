@@ -21,13 +21,19 @@ Our WPILib (2027 alpha 7) ends at the 2026 field, so the 2027 field comes from a
 
        ./gradlew convertField -Pin=path/to/downloaded.json -Pout=src/main/deploy/apriltags/official-2027-welded.json
 
-   It refuses a file that already uses the corner; copy that one here as it is, and only rename it.
+   It prints a **fingerprint**, a short code for the field size and every tag's position. Copy it for step 3.
+   It refuses a file that already uses the corner; copy that one here as it is, and only rename it. For that
+   file, the build in step 4 fails and shows the fingerprint to use.
+   Never edit a layout file by hand.
 3. In `VisionConstants`, set `OFFICIAL_LAYOUT_FILE` to the new file name, and type
    `OFFICIAL_TAG_COUNT`, `OFFICIAL_LENGTH_METERS` and `OFFICIAL_WIDTH_METERS` from the game manual or
-   field drawings, not from the file. The size must match within 1 cm.
-4. Run `./gradlew build`. `OfficialFieldTest` checks the tag count, field size and origin.
-5. Look up one tag on the blue wall in the field drawings. In our file its `x` should be close to 0,
-   and it should face away from the blue drivers. No test can check this against the drawings.
+   field drawings, not from the file. The size must match within 1 cm. Set `OFFICIAL_LAYOUT_FINGERPRINT` to
+   the fingerprint.
+4. Run `./gradlew build`. `OfficialFieldTest` checks the tag count, field size, origin and fingerprint.
+5. Have a second person check it, because no test knows where the tags really are:
+   - Download WPILib's file again, convert it to a scratch file, and see that the fingerprint is the same.
+   - Look up one tag on the blue wall in the field drawings. In our file its `x` should be close to 0, and
+     it should face away from the blue drivers. Then check two tags in other places, by ID.
 6. Upload **our converted file** to every PhotonVision coprocessor, not the one from WPILib: the
    coprocessor works out multi-tag positions itself, in whatever coordinates its file uses. Then
    check its AprilTag Field Layout card. The Limelight needs the matching `.fmap`.
@@ -35,7 +41,7 @@ Our WPILib (2027 alpha 7) ends at the 2026 field, so the 2027 field comes from a
    `ROTATIONAL`, and PathPlanner has its own setting (see `AllianceFlipUtil` in the lib).
 
 If the file is missing, broken, not named `official-*.json`, or has the wrong tag count, size,
-origin or tag positions, the code falls back to the built-in 2026 field and keeps vision and
+origin or fingerprint, the code falls back to the built-in 2026 field and keeps vision and
 drive-to-tag off, on or off the field, with a high alert that says what is wrong. Driving still works.
 
 When the code moves to a WPILib version that measures from the field center, this file, the paths and
