@@ -396,7 +396,8 @@ bias.
    `YAW_RATE` or `NO_TAGS`. Many `HEADING_MISMATCH`, `OUTSIDE_FIELD` or `Z_ERROR` rejections point to
    a bad mount, bad calibration or bad timestamps.
 4. Accuracy check: hold X to drive to 1 m in front of the nearest tag. Do it 5 times from different
-   start spots, and mark where the bumper stops each time.
+   start spots, and mark where the bumper stops each time. Leave the sticks alone: pushing one past
+   halfway cancels the drive until X is pressed again.
 
 **Pass:** after the push, the pose recovers within 0.5 to 1 s with no visible jitter while still
 (jitter means k too small, slow recovery means k too large). Heading never jumps when tags come

@@ -33,11 +33,13 @@ import org.mrt3216.lib.vision.VisionIOPhotonVisionSim;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.Commands;
 import org.wpilib.command2.SubsystemBase;
+import org.wpilib.command2.button.CommandGenericHID;
 import org.wpilib.command2.button.CommandXboxController;
 import org.wpilib.command2.button.Trigger;
 import org.wpilib.command2.sysid.SysIdRoutine;
 import org.wpilib.driverstation.DriverStationErrors;
 import org.wpilib.driverstation.RobotState;
+import org.wpilib.driverstation.XboxController;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.system.Filesystem;
@@ -259,6 +261,8 @@ public class RobotContainer implements RobotBody {
         // Latch the target on press. The proxy only takes the drive when a valid target exists.
         // The guard also cancels the command if a practice tag map trips the field interlock.
         // With no recent camera confirmation of the robot's position, X does nothing.
+        // A firm stick push ends the drive, and it stays ended until X is pressed again: whileTrue
+        // does not restart a command that finished. With a stick already pushed, it does not start.
         // Not whileDriverEnabled: the robot must not drive itself as soon as it is enabled.
         tagMapInterlock
                 .guard(driver.x())
@@ -267,7 +271,9 @@ public class RobotContainer implements RobotBody {
                                 this::tagApproachTarget,
                                 target ->
                                         new DriveToPose(
-                                                drive, () -> target, TeleopTuning.tagApproachConfig(), false)));
+                                                drive, () -> target, TeleopTuning.tagApproachConfig(), false))
+                                .until(this::driverPushesAStickFirmly)
+                                .unless(this::driverPushesAStickFirmly));
 
         // View (in Utility mode, robot at a measured pose facing a tag): check a camera's CAD
         // mount. Set the pose, tag and camera under /Tuning/TransformCheck first; results are
@@ -300,6 +306,20 @@ public class RobotContainer implements RobotBody {
                                                                 AllianceFlipUtil.apply(Rotation2d.ZERO))),
                                         drive)
                                 .ignoringDisable(true));
+    }
+
+    /**
+     * True when the driver is asking to drive or turn: the left stick is past halfway from its center
+     * in any direction, or the right stick is past halfway to either side. Raw axes, because {@code
+     * getLeftX()} and the others take out a deadband and stretch the rest: 0.5 there is not halfway.
+     */
+    private boolean driverPushesAStickFirmly() {
+        CommandGenericHID raw = driver.getHID();
+        double leftX = raw.getRawAxis(XboxController.Axis.LEFT_X.value);
+        double leftY = raw.getRawAxis(XboxController.Axis.LEFT_Y.value);
+        double rightX = raw.getRawAxis(XboxController.Axis.RIGHT_X.value);
+        return Math.hypot(leftX, leftY) > TeleopTuning.FIRM_STICK_PUSH
+                || Math.abs(rightX) > TeleopTuning.FIRM_STICK_PUSH;
     }
 
     /**

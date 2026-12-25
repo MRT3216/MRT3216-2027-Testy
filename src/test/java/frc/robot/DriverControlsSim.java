@@ -8,13 +8,16 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import org.mrt3216.lib.auto.DriveToPose;
 import org.mrt3216.lib.drive.SwerveDrive;
 import org.wpilib.hardware.hal.AllianceStationID;
 import org.wpilib.hardware.hal.RobotMode;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.simulation.DriverStationSim;
 import org.wpilib.simulation.XboxControllerSim;
 
@@ -27,6 +30,12 @@ final class DriverControlsSim {
     @FunctionalInterface
     interface Loops {
         void run(int count) throws InterruptedException;
+    }
+
+    /** Puts the enabled robot somewhere, with its position confirmed by the cameras. */
+    @FunctionalInterface
+    interface PlaceRobot {
+        void run() throws InterruptedException;
     }
 
     /** More than any turn or slide left over when the robot should be standing still. */
@@ -194,6 +203,96 @@ final class DriverControlsSim {
                 holdMenu(60);
                 assertHeading(turned, where + ", held on after the reset: no second reset");
             }
+        }
+        robot(RobotMode.TELEOPERATED, false);
+    }
+
+    /** One way to push the sticks, and the way the robot should then go. */
+    private record Push(String name, double away, double left, double turnLeft) {}
+
+    private boolean drivingToATag() {
+        return drive.getCurrentCommand() instanceof DriveToPose;
+    }
+
+    /** Checks that for the next 0.4 s the robot goes the way the sticks are pushed. */
+    private void assertFollows(Push push) throws InterruptedException {
+        Pose2d before = drive.getPose();
+        loops.run(20);
+        Pose2d after = drive.getPose();
+        double turned = after.getRotation().minus(before.getRotation()).getDegrees();
+        Translation2d moved = after.getTranslation().minus(before.getTranslation());
+        if (push.turnLeft() != 0.0) {
+            assertTrue(
+                    turned * Math.signum(push.turnLeft()) > STILL_DEGREES,
+                    push.name() + ": turned " + turned + " degrees");
+        } else {
+            // On the blue alliance, away from the driver is +X and left is +Y.
+            double along =
+                    (moved.getX() * push.away() + moved.getY() * push.left())
+                            / Math.hypot(push.away(), push.left());
+            assertTrue(along > STILL_METERS, push.name() + ": moved " + along + " m that way");
+        }
+    }
+
+    /**
+     * A stick pushed past halfway ends the X drive at once, and X has to be pressed again to restart
+     * it. Call on the blue alliance with the cameras on.
+     *
+     * @param placeInFrontOfTag puts the enabled robot where X drives to a tag
+     */
+    void checkFirmPushCancelsTheDriveToATag(PlaceRobot placeInFrontOfTag) throws InterruptedException {
+        robot(RobotMode.TELEOPERATED, true);
+        for (Push push :
+                List.of(
+                        new Push("away", 0.6, 0.0, 0.0),
+                        new Push("toward the driver", -0.6, 0.0, 0.0),
+                        new Push("left", 0.0, 0.6, 0.0),
+                        new Push("right", 0.0, -0.6, 0.0),
+                        // Neither axis is past halfway, but the stick is (0.57 from center).
+                        new Push("diagonal", 0.4, 0.4, 0.0),
+                        new Push("turn left", 0.0, 0.0, 0.53),
+                        new Push("turn right", 0.0, 0.0, -0.53))) {
+            String name = "stick pushed " + push.name();
+            placeInFrontOfTag.run();
+            button(driver::setXButton, true);
+            assertTrue(drivingToATag(), name + ": X drives to the tag first");
+
+            // Not quite halfway, and the stick axis that does nothing, are not a firm push.
+            sticks(0.8 * push.away(), 0.8 * push.left(), 0.8 * push.turnLeft());
+            driver.setRightY(0.9);
+            driver.notifyNewData();
+            loops.run(10);
+            driver.setRightY(0.0);
+            assertTrue(drivingToATag(), name + " less than halfway: X keeps driving");
+
+            sticks(push.away(), push.left(), push.turnLeft());
+            loops.run(2);
+            assertSticksDrive(name);
+            assertFollows(push);
+            sticks(0.0, 0.0, 0.0);
+            loops.run(10);
+            assertSticksDrive(name + ", then let go with X still held");
+
+            button(driver::setXButton, false);
+            placeInFrontOfTag.run();
+            button(driver::setXButton, true);
+            assertTrue(drivingToATag(), name + ": pressing X again drives to the tag");
+            button(driver::setXButton, false);
+
+            // Already pushed when X is pressed: the drive never starts, not even for one loop.
+            placeInFrontOfTag.run();
+            sticks(push.away(), push.left(), push.turnLeft());
+            loops.run(1);
+            driver.setXButton(true);
+            driver.notifyNewData();
+            for (int i = 0; i < 5; i++) {
+                loops.run(1);
+                assertSticksDrive(name + " before X is pressed, loop " + i);
+            }
+            sticks(0.0, 0.0, 0.0);
+            loops.run(10);
+            assertSticksDrive(name + " before X, then let go with X still held");
+            button(driver::setXButton, false);
         }
         robot(RobotMode.TELEOPERATED, false);
     }

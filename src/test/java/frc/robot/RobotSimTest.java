@@ -226,12 +226,16 @@ class RobotSimTest {
     private void checkDriverControls(RobotContainer container) throws InterruptedException {
         DriverControlsSim controls =
                 new DriverControlsSim(container.getDrive(), count -> loops(container, count));
-        CommandScheduler.getInstance().schedule(AutoBuilder.resetOdom(spotFacingATag()));
-        loops(container, CONFIRM_LOOPS);
         controls.checkButtonsHeldBeforeEnable();
         setCamerasOn(false, container);
         controls.checkMenuNeedsAHold();
         setCamerasOn(true, container);
+        Pose2d facingTag = spotFacingATag();
+        controls.checkFirmPushCancelsTheDriveToATag(
+                () -> {
+                    CommandScheduler.getInstance().schedule(AutoBuilder.resetOdom(facingTag));
+                    loops(container, CONFIRM_LOOPS);
+                });
     }
 
     @Test
