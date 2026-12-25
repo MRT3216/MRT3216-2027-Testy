@@ -94,7 +94,12 @@ class BuildSetupTest {
     }
 
     private void checkOutLib() throws IOException {
-        copyIntoProject("lib");
+        // Only what Gradle's setup reads: copying all of lib/ on every run would fill the build folder.
+        copyIntoProject("lib/mrtlib.gradle");
+        copyIntoProject("lib/mrtlib-portable.gradle");
+        copyIntoProject("lib/vendordeps");
+        Files.createDirectories(copy.resolve("lib/src/main/java"));
+        Files.createDirectories(copy.resolve("lib/src/portable/java"));
     }
 
     private void copyIntoProject(String name) throws IOException {
