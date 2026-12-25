@@ -53,7 +53,8 @@ import org.wpilib.simulation.XboxControllerSim;
  *   <li>loops overrun in a storm (more than a tenth of them slower than {@link #SLOW_LOOP_MS}),
  *   <li>a key from {@link RequiredLogKeys} never reached the log,
  *   <li>holding X drives to a tag before a camera has confirmed the robot's position, after a pose
- *       reset or after the cameras stop, or does not drive once they have confirmed it.
+ *       reset or after the cameras stop, or does not drive once they have confirmed it,
+ *   <li>a driver button does not do what {@link DriverControlsSim} expects.
  * </ul>
  *
  * <p>Robot time is simulated: timing is paused and each loop steps it by {@link #LOOP_SECONDS}, so
@@ -221,6 +222,15 @@ class RobotSimTest {
         loops(container, 2);
     }
 
+    /** What the driver's buttons do (see {@link DriverControlsSim}). */
+    private void checkDriverControls(RobotContainer container) throws InterruptedException {
+        DriverControlsSim controls =
+                new DriverControlsSim(container.getDrive(), count -> loops(container, count));
+        CommandScheduler.getInstance().schedule(AutoBuilder.resetOdom(spotFacingATag()));
+        loops(container, CONFIRM_LOOPS);
+        controls.checkButtonsHeldBeforeEnable();
+    }
+
     @Test
     void robotRunsDisabledThenAutonomousAndLogsTheRequiredKeys() throws InterruptedException {
         assertTrue(HAL.initialize());
@@ -242,6 +252,7 @@ class RobotSimTest {
                 loop(container);
             }
             checkXButtonNeedsVision(container);
+            checkDriverControls(container);
 
             DriverStationSim.setRobotMode(RobotMode.AUTONOMOUS);
             DriverStationSim.setEnabled(true);

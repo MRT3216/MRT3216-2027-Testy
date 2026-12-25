@@ -34,6 +34,7 @@ import org.wpilib.command2.Command;
 import org.wpilib.command2.Commands;
 import org.wpilib.command2.SubsystemBase;
 import org.wpilib.command2.button.CommandXboxController;
+import org.wpilib.command2.button.Trigger;
 import org.wpilib.command2.sysid.SysIdRoutine;
 import org.wpilib.driverstation.DriverStationErrors;
 import org.wpilib.driverstation.RobotState;
@@ -215,6 +216,16 @@ public class RobotContainer implements RobotBody {
         }
     }
 
+    /**
+     * True while the button is held and the driver has the robot: enabled, and not in auto. A button
+     * already down when teleop starts then counts as pressed at that moment. The button alone would
+     * do nothing until pressed again, since {@code whileTrue} only starts a command on the change to
+     * pressed, and no command starts while the robot is disabled.
+     */
+    private static Trigger whileDriverEnabled(Trigger button) {
+        return button.and(() -> RobotState.isEnabled() && !RobotState.isAutonomous());
+    }
+
     private void configureBindings() {
         // Left stick drives (field relative), right stick X turns.
         drive.setDefaultCommand(
@@ -226,7 +237,7 @@ public class RobotContainer implements RobotBody {
                         () -> TeleopTuning.scaleTurnStick(-driver.getRightX(), DriveConstants.TELEOP.deadband())));
 
         // A (hold): keep driving, but hold the heading snapped to the nearest 45 degrees.
-        driver.a()
+        whileDriverEnabled(driver.a())
                 .whileTrue(
                         Commands.defer(
                                 () -> {
@@ -241,13 +252,14 @@ public class RobotContainer implements RobotBody {
                                 java.util.Set.of(drive)));
 
         // B (hold): lock the wheels in an X.
-        driver.b().whileTrue(Commands.run(drive::stopWithX, drive));
+        whileDriverEnabled(driver.b()).whileTrue(Commands.run(drive::stopWithX, drive));
 
         // X (hold): drive to 1 m in front of the closest AprilTag. Good for checking vision
         // accuracy: the robot should stop square to the tag at the same spot every time.
         // Latch the target on press. The proxy only takes the drive when a valid target exists.
         // The guard also cancels the command if a practice tag map trips the field interlock.
         // With no recent camera confirmation of the robot's position, X does nothing.
+        // Not whileDriverEnabled: the robot must not drive itself as soon as it is enabled.
         tagMapInterlock
                 .guard(driver.x())
                 .whileTrue(
