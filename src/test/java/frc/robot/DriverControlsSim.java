@@ -16,11 +16,13 @@ import org.mrt3216.lib.auto.DriveToPose;
 import org.mrt3216.lib.drive.SwerveDrive;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.CommandScheduler;
+import org.wpilib.command2.Commands;
 import org.wpilib.hardware.hal.AllianceStationID;
 import org.wpilib.hardware.hal.RobotMode;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Translation2d;
+import org.wpilib.math.kinematics.ChassisVelocities;
 import org.wpilib.simulation.DriverStationSim;
 import org.wpilib.simulation.XboxControllerSim;
 
@@ -115,6 +117,50 @@ final class DriverControlsSim {
     }
 
     /**
+     * A, B, X and Menu leave a running auto alone. Held on into teleop, with no disabled time between,
+     * A and B then work, and X still needs a new press.
+     *
+     * @param placeInFrontOfTag puts the enabled robot where X drives to a tag
+     */
+    void checkButtonsDuringAuto(PlaceRobot placeInFrontOfTag) throws InterruptedException {
+        Map<String, Consumer<Boolean>> buttons =
+                Map.of(
+                        "A", driver::setAButton,
+                        "B", driver::setBButton,
+                        "X", driver::setXButton,
+                        "Menu", driver::setMenuButton);
+        for (String name : buttons.keySet()) {
+            Consumer<Boolean> button = buttons.get(name);
+            robot(RobotMode.TELEOPERATED, true);
+            placeInFrontOfTag.run();
+            Command auto = Commands.idle(drive);
+            CommandScheduler.getInstance().schedule(auto);
+            robot(RobotMode.AUTONOMOUS, true);
+            tagDrivesStarted.set(0);
+
+            button(button, true);
+            loops.run(30); // longer than the Menu hold
+            assertSame(auto, drive.getCurrentCommand(), name + " held in auto: the auto runs on");
+
+            auto.cancel(); // as MrtRobot does when teleop starts
+            robot(RobotMode.TELEOPERATED, true);
+            if (name.equals("A") || name.equals("B")) {
+                assertButtonHasTheDrive(name + " held since auto");
+            } else {
+                assertSticksDrive(name + " held since auto");
+            }
+            button(button, false);
+            assertEquals(0, tagDrivesStarted.get(), name + " held since auto: drives to a tag");
+        }
+        // The same spot, so nothing but auto kept X from driving above.
+        placeInFrontOfTag.run();
+        button(driver::setXButton, true);
+        assertTrue(drivingToATag(), "X pressed again in teleop");
+        button(driver::setXButton, false);
+        robot(RobotMode.TELEOPERATED, false);
+    }
+
+    /**
      * A and B work when they were already down as the robot was enabled; X needs a new press.
      *
      * @param placeInFrontOfTag puts the enabled robot where X drives to a tag
@@ -141,15 +187,6 @@ final class DriverControlsSim {
             assertSticksDrive(name + " let go");
             moved = pushBothSticks();
             assertTrue(moved[0] > STILL_DEGREES, "test setup: the turn stick turns, " + moved[0]);
-
-            // Straight from auto to teleop, with no disabled time between.
-            robot(RobotMode.TELEOPERATED, false);
-            robot(RobotMode.AUTONOMOUS, true);
-            button(button, true);
-            assertSticksDrive(name + " in auto takes nothing over");
-            robot(RobotMode.TELEOPERATED, true);
-            assertButtonHasTheDrive(name + " held since auto");
-            button(button, false);
 
             robot(RobotMode.UTILITY, true);
             button(button, true);
@@ -207,7 +244,8 @@ final class DriverControlsSim {
             Rotation2d turned = awayFromDriver.plus(Rotation2d.fromDegrees(138.0));
             for (boolean enabled : new boolean[] {false, true}) {
                 String where = station + (enabled ? " enabled" : " disabled");
-                robot(RobotMode.TELEOPERATED, enabled);
+                // Before a match the robot sits disabled in auto mode: Menu must work there.
+                robot(enabled ? RobotMode.TELEOPERATED : RobotMode.AUTONOMOUS, enabled);
                 setHeading(turned);
                 loops.run(3);
 
@@ -299,6 +337,14 @@ final class DriverControlsSim {
             loops.run(1);
             assertEquals(before, tagDriveLoops.get(), name + ": loops the tag drive still ran");
             assertSticksDrive(name);
+            ChassisVelocities commanded = drive.getCommandedFieldVelocities();
+            assertEquals(0.0, Math.hypot(commanded.vx, commanded.vy), 1e-6, name + ": stops first");
+            assertEquals(0.0, commanded.omega, 1e-6, name + ": stops turning first");
+            loops.run(1);
+            commanded = drive.getCommandedFieldVelocities();
+            double asked =
+                    commanded.vx * push.away() + commanded.vy * push.left() + commanded.omega * push.turnLeft();
+            assertTrue(asked > 0.0, name + ": the next loop does what the stick asks");
             assertFollows(push);
             sticks(0.0, 0.0, 0.0);
             loops.run(10);

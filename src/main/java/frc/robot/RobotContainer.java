@@ -73,8 +73,8 @@ public class RobotContainer implements RobotBody {
 
     private final CommandXboxController driver = new CommandXboxController(0);
 
-    /** A stick was pushed firmly since X was pressed (see {@link #xHeldWithoutAFirmPush}). */
-    private boolean pushedDuringX = false;
+    /** X must be let go and pressed again before it works (see {@link #xMayDrive}). */
+    private boolean xNeedsANewPress = false;
 
     // Inputs for the camera mount check (see configureBindings)
     private final LoggedTunableNumber checkCamera = new LoggedTunableNumber("TransformCheck/Camera", 0);
@@ -231,6 +231,11 @@ public class RobotContainer implements RobotBody {
         return button.and(() -> RobotState.isEnabled() && !RobotState.isAutonomous());
     }
 
+    /** True while auto is enabled. False while disabled before a match, even with auto selected. */
+    private static boolean autoIsRunning() {
+        return RobotState.isEnabled() && RobotState.isAutonomous();
+    }
+
     private void configureBindings() {
         // Left stick drives (field relative), right stick X turns.
         drive.setDefaultCommand(
@@ -264,10 +269,10 @@ public class RobotContainer implements RobotBody {
         // Latch the target on press. The proxy only takes the drive when a valid target exists.
         // The guard also cancels the command if a practice tag map trips the field interlock.
         // With no recent camera confirmation of the robot's position, X does nothing.
-        // A firm stick push ends the drive, and it stays ended until X is pressed again.
+        // A firm stick push ends the drive, and it stays ended until X is pressed again. Auto ignores X.
         // Not whileDriverEnabled: the robot must not drive itself as soon as it is enabled.
         tagMapInterlock
-                .guard(new Trigger(this::xHeldWithoutAFirmPush))
+                .guard(new Trigger(this::xMayDrive))
                 .whileTrue(
                         TagApproach.latchedApproach(
                                 this::tagApproachTarget,
@@ -294,8 +299,9 @@ public class RobotContainer implements RobotBody {
 
         // Menu (Start), held for half a second: reset the heading so the robot's front faces away
         // from our driver station. A stray press would leave the sticks steering the wrong way, so a
-        // quick one does nothing. Works while disabled.
+        // quick one does nothing. Works while disabled, but not during auto, which it would end.
         driver.menu()
+                .and(() -> !autoIsRunning())
                 .debounce(TeleopTuning.HEADING_RESET_HOLD_SECS)
                 .onTrue(
                         Commands.runOnce(
@@ -310,13 +316,15 @@ public class RobotContainer implements RobotBody {
 
     /**
      * True while X is held, until a stick is pushed firmly; then false until X is let go and pressed
-     * again. Part of the button, not an {@code until} on the command: the scheduler reads buttons
-     * before it runs commands, so the drive to the tag does not run even once more after the push.
+     * again. X held during auto also needs a new press, so it neither takes the robot from the auto
+     * nor drives it as teleop starts. Part of the button, not an {@code until} on the command: the
+     * scheduler reads buttons before it runs commands, so the drive to the tag does not run even once
+     * more after the push.
      */
-    private boolean xHeldWithoutAFirmPush() {
+    private boolean xMayDrive() {
         boolean held = driver.x().getAsBoolean();
-        pushedDuringX = held && (pushedDuringX || driverPushesAStickFirmly());
-        return held && !pushedDuringX;
+        xNeedsANewPress = held && (xNeedsANewPress || driverPushesAStickFirmly() || autoIsRunning());
+        return held && !xNeedsANewPress;
     }
 
     /**

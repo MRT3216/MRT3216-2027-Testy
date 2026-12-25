@@ -45,8 +45,8 @@ The full submodule cheat sheet (pulling, updating the lib, changing lib code) is
 | Menu (Start) (hold half a second) | Reset heading: robot front faces away from our driver station. A quick press does nothing |
 | View | Camera mount check (see below) |
 
-A and B also work when they are already held as teleop starts; they do nothing during auto. X must be
-pressed after the robot is enabled, so enabling never makes the robot drive itself.
+A, B, X and Menu do nothing during auto. A and B also work when they are already held as teleop starts.
+X must be pressed after teleop starts, so enabling never makes the robot drive itself.
 
 While X is held, pushing the left stick past halfway in any direction, or the right stick past halfway
 to the side, cancels the drive and gives the driver control at once. Press X again to restart it. X

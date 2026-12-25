@@ -233,6 +233,7 @@ class RobotSimTest {
                     loops(container, CONFIRM_LOOPS);
                 };
         controls.checkButtonsHeldBeforeEnable(placeInFrontOfTag);
+        controls.checkButtonsDuringAuto(placeInFrontOfTag);
         setCamerasOn(false, container);
         controls.checkMenuNeedsAHold();
         setCamerasOn(true, container);
