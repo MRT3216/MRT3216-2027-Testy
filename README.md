@@ -59,7 +59,7 @@ bumped touchpad can't move a tile. Changing tabs is manual: click **Drive** befo
 | Tab | Who it is for |
 |---|---|
 | Before match | Drive team: pick the auto, check the alliance, position, controller, cameras and battery |
-| Drive | Driver and coach: match clock, alliance, map, whether the cameras agree, alerts |
+| Drive | Driver and coach: match clock, alliance, map, whether a camera agrees, alerts |
 | Pit check | Pit crew: every drive motor and encoder, computer load, which code is on the robot |
 | Testing | Programmers: camera checks, return check, drive to tag, battery graph. The number boxes need `Constants.tuningMode`; press Enter after each one |
 
@@ -67,8 +67,8 @@ Things to know:
 
 - **Alliance** shows red when the alliance is unknown (our code then drives as blue). Station 0 means
   unknown.
-- **Cameras agree** means a camera agrees with the position the robot believes. It does not mean the
-  robot is on the right starting spot, so compare the map with the auto you picked. It also does not
+- **Position seen by a camera** means at least one camera agrees with the position the robot believes,
+  not that both do. It does not mean the robot is on the right starting spot, so compare the map with the auto you picked. It also does not
   promise that X will drive to a tag, which needs a tag in range too.
 - **Auto the robot has** is the name the robot received. Check it after changing the auto, and again
   after a reconnect or new code.
@@ -78,7 +78,8 @@ Things to know:
 
 **Change the layout:** edit it in Elastic, save it over the same file, and open a pull request.
 `DashboardLayoutTest` checks the file (tiles fit, cameras match the code), and `RobotSimTest` fails if a
-tile shows something the robot does not publish.
+tile shows something the simulated robot does not publish. The few topics it can't check are listed in
+`DashboardLayout.NOT_IN_THE_SIM_TEST`.
 
 **Use it on another robot:** copy the `elastic` folder and the three test pieces (`DashboardLayout`,
 `DashboardLayoutTest`, `checkDashboardTopics` in `RobotSimTest`). A robot on MRT3216-Lib gets most tiles

@@ -64,7 +64,7 @@
             }
           },
           {
-            "title": "3. Cameras agree? Check start on map",
+            "title": "3. Position seen by a camera? Check map",
             "x": 768.0,
             "y": 0.0,
             "width": 384.0,
@@ -284,7 +284,7 @@
             }
           },
           {
-            "title": "Cameras agree on position",
+            "title": "Position seen by a camera",
             "x": 0.0,
             "y": 448.0,
             "width": 512.0,
@@ -904,7 +904,7 @@
             }
           },
           {
-            "title": "Cameras agree",
+            "title": "Camera agrees",
             "x": 384.0,
             "y": 0.0,
             "width": 192.0,

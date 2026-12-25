@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import frc.robot.DashboardLayout.Tile;
+import frc.robot.constants.TeleopTuning;
 import frc.robot.constants.VisionConstants;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -38,6 +39,7 @@ class DashboardLayoutTest {
         for (int i = 0; i < tiles.size(); i++) {
             Tile tile = tiles.get(i);
             String name = tile.tab() + " / " + tile.title();
+            assertTrue(tile.width() > 0 && tile.height() > 0, name + " has no size");
             assertTrue(tile.x() >= 0 && tile.x() + tile.width() <= MAX_WIDTH, name + " is too wide");
             assertTrue(tile.y() >= 0 && tile.y() + tile.height() <= MAX_HEIGHT, name + " is too tall");
             for (Tile other : tiles.subList(i + 1, tiles.size())) {
@@ -75,8 +77,12 @@ class DashboardLayoutTest {
         List<Tile> maps =
                 DashboardLayout.tiles().stream().filter(tile -> tile.type().equals("Field")).toList();
         assertEquals(3, maps.size());
+        for (Tile map : maps) {
+            assertEquals(TeleopTuning.ROBOT_LENGTH_WITH_BUMPERS_METERS, map.properties().get("robot_length"));
+            assertEquals(TeleopTuning.ROBOT_WIDTH_WITH_BUMPERS_METERS, map.properties().get("robot_width"));
+        }
         for (String setting :
-                List.of("field_game", "coordinate_system", "robot_width", "robot_length", "field_rotation")) {
+                List.of("field_game", "coordinate_system", "field_rotation")) {
             assertEquals(
                     1,
                     maps.stream()

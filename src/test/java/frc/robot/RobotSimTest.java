@@ -255,8 +255,15 @@ class RobotSimTest {
         for (DashboardLayout.Tile tile : DashboardLayout.tiles()) {
             String where = tile.tab() + " / " + tile.title() + ": " + tile.topic();
             String type = published.get(tile.topic());
-            boolean isTable =
-                    published.keySet().stream().anyMatch(name -> name.startsWith(tile.topic() + "/"));
+            // Tiles that read a whole table: the one topic in it that they cannot work without.
+            String needed =
+                    switch (tile.type()) {
+                        case "Dropdown Chooser" -> "/options";
+                        case "Field" -> "/Robot";
+                        case "Alerts" -> "/errors";
+                        default -> "/";
+                    };
+            boolean isTable = published.containsKey(tile.topic() + needed);
             if (DashboardLayout.NOT_IN_THE_SIM_TEST.contains(tile.topic())) {
                 if (type != null) {
                     problems.put(where, "is published: take it off the list");
