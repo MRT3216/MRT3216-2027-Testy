@@ -53,7 +53,8 @@ import org.wpilib.simulation.XboxControllerSim;
  *   <li>loops overrun in a storm (more than a tenth of them slower than {@link #SLOW_LOOP_MS}),
  *   <li>a key from {@link RequiredLogKeys} never reached the log,
  *   <li>holding X drives to a tag before a camera has confirmed the robot's position, after a pose
- *       reset or after the cameras stop, or does not drive once they have confirmed it.
+ *       reset or after the cameras stop, or does not drive once they have confirmed it,
+ *   <li>A, X or Menu takes the drive from B while it holds the wheels locked (see {@link BLockSim}).
  * </ul>
  *
  * <p>Robot time is simulated: timing is paused and each loop steps it by {@link #LOOP_SECONDS}, so
@@ -221,6 +222,17 @@ class RobotSimTest {
         loops(container, 2);
     }
 
+    /** B keeps the wheels locked while A, X or Menu is pressed, where X would drive to a tag. */
+    private void checkBLock(RobotContainer container) throws InterruptedException {
+        DriverStationSim.setRobotMode(RobotMode.TELEOPERATED);
+        DriverStationSim.setEnabled(true);
+        DriverStationSim.notifyNewData();
+        CommandScheduler.getInstance().schedule(AutoBuilder.resetOdom(spotFacingATag()));
+        loops(container, CONFIRM_LOOPS);
+        assertTrue(holdingXDrivesToATag(container), "test setup: X would drive to a tag here");
+        new BLockSim(container.getDrive(), count -> loops(container, count)).check();
+    }
+
     @Test
     void robotRunsDisabledThenAutonomousAndLogsTheRequiredKeys() throws InterruptedException {
         assertTrue(HAL.initialize());
@@ -242,6 +254,7 @@ class RobotSimTest {
                 loop(container);
             }
             checkXButtonNeedsVision(container);
+            checkBLock(container);
 
             DriverStationSim.setRobotMode(RobotMode.AUTONOMOUS);
             DriverStationSim.setEnabled(true);

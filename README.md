@@ -40,7 +40,7 @@ The full submodule cheat sheet (pulling, updating the lib, changing lib code) is
 | Left stick | Drive (field relative) |
 | Right stick X | Turn |
 | A (hold) | Hold heading, snapped to the nearest 45 degrees |
-| B (hold) | Lock wheels in an X |
+| B (hold) | Lock wheels in an X. A, X and Start do nothing while B is held |
 | X (hold) | Drive to 1 m in front of the nearest AprilTag that faces the robot (vision accuracy check) |
 | Start | Reset heading: robot front faces away from our driver station |
 | View | Camera mount check (see below) |
