@@ -22,6 +22,13 @@ for, is in `lib/docs/wpilib-beta.md`.
   stop placed there never happens. Use `whenCanceled` for a cancel, or `whenExited` for both endings.
 - **A loop without `co.yield()` freezes the whole robot program.**
 - **Mechanisms cannot be unregistered**, so unit tests in one JVM keep polling the mechanisms of earlier tests.
+- **A `periodic` or a button made while a robot mode is active is dropped when that mode ends.** Make them in the
+  constructor, before the program has started. A test does the same with `RobotState.clearUserProgramStarted()` before it
+  builds and `RobotState.observeUserProgramStarting()` after. Without the second one the mode reads as UNKNOWN.
+- **A command started by a BLine event marker keeps running after its path**, unlike with PathPlanner. The auto has to
+  cancel it after the path, and in `whenCanceled`. Our paths have no markers yet.
+- **A dashboard picks an auto by writing `/Auto Choices/selected/tune`**; the choice shows in `/Auto Choices/selected/value`.
+  2026 dashboards can't do this.
 - **BLine has no motion profile.** It brakes at `kP * speed`, so that must stay under the path's acceleration limit. With
   its documented kP of 5 and our 2 m/s² limit, the robot overshot by 0.65 m in simulation.
 

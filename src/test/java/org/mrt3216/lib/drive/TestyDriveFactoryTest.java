@@ -136,7 +136,9 @@ class TestyDriveFactoryTest {
 
     /** Distance each of the four wheels moves while an enabled robot is told to drive forward. */
     private static double[] wheelTravelWhenDriven(RobotMode mode) {
+        RobotState.clearUserProgramStarted(); // built before the program starts, as on the robot
         SwerveDrive drive = DriveFactory.create(mode, CONFIG, DriveConstants.STEER_MOTOR);
+        RobotState.observeUserProgramStarting(); // until then the robot mode reads as UNKNOWN
         try {
             DriverStationSim.setRobotMode(org.wpilib.hardware.hal.RobotMode.AUTONOMOUS);
             DriverStationSim.setEnabled(true);

@@ -6,6 +6,7 @@ package frc.robot;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import frc.robot.auto.TestAutos;
@@ -29,6 +30,7 @@ import org.mrt3216.lib.util.LoggedTunableNumber;
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Scheduler;
 import org.wpilib.command3.sysid.SysIdRoutine;
+import org.wpilib.driverstation.RobotState;
 import org.wpilib.fields.FieldTag;
 import org.wpilib.hardware.hal.AllianceStationID;
 import org.wpilib.hardware.hal.HAL;
@@ -40,6 +42,7 @@ import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.kinematics.ChassisVelocities;
 import org.wpilib.networktables.NetworkTableEntry;
 import org.wpilib.networktables.NetworkTableInstance;
+import org.wpilib.networktables.StringPublisher;
 import org.wpilib.simulation.DriverStationSim;
 import org.wpilib.simulation.SimHooks;
 import org.wpilib.simulation.XboxControllerSim;
@@ -244,6 +247,41 @@ class RobotSimTest {
         DriverStationSim.setEnabled(false);
         DriverStationSim.notifyNewData();
         loops(container, 2);
+    }
+
+    /** Picks an auto the way a 2027 dashboard does: it writes the name next to the current choice. */
+    private void checkDashboardPicksTheAuto(RobotContainer container) throws InterruptedException {
+        try (StringPublisher pick =
+                NetworkTableInstance.getDefault()
+                        .getStringTopic("/Auto Choices/selected/tune")
+                        .publish()) {
+            pick.set("Test - S Curve");
+            loops(container, 2);
+            assertNotNull(container.getAutonomousCommand(), "the dashboard's choice reaches the robot");
+            assertEquals("FollowPath", container.getAutonomousCommand().name());
+            pick.set("Test - Out and Back (return check)");
+            loops(container, 2);
+            assertEquals(
+                    "Test - Out and Back (return check)", container.getAutonomousCommand().name());
+        }
+    }
+
+    /**
+     * Before any heading reset, auto or camera: a blue robot that was placed facing away from its
+     * drivers drives away from them. Red has to press Menu first.
+     */
+    private void checkStickRightAfterStart(RobotContainer container) throws InterruptedException {
+        XboxControllerSim driver = new XboxControllerSim(0);
+        setMode(RobotMode.TELEOPERATED, true);
+        driver.setLeftY(-0.8); // forward
+        driver.notifyNewData();
+        loops(container, 25);
+        double forward = container.getDrive().getChassisVelocities().vx;
+        assertTrue(forward > 0.5, "stick forward drives the robot forward, got " + forward + " m/s");
+        driver.setLeftY(0.0);
+        driver.notifyNewData();
+        setMode(RobotMode.TELEOPERATED, false);
+        loops(container, 25);
     }
 
     /** The robot has to stand still for it, so View must work without enabling. */
@@ -495,12 +533,18 @@ class RobotSimTest {
             DriverStationSim.notifyNewData();
 
             LoggedTunableNumber.setTuningMode(true); // so the test can turn the cameras off
+            // Built before the program has started, as on the robot: Commands v3 ties what is made in a
+            // robot mode to that mode, and drops it when the mode ends.
+            RobotState.clearUserProgramStarted();
             RobotContainer container = new RobotContainer();
-            container.getAutonomousCommand(); // reads the chooser; null when nothing is selected
+            RobotState.observeUserProgramStarting(); // until then the robot mode reads as UNKNOWN
+            assertNull(container.getAutonomousCommand(), "no auto before one is picked");
 
             for (int i = 0; i < DISABLED_LOOPS; i++) {
                 loop(container);
             }
+            checkDashboardPicksTheAuto(container);
+            checkStickRightAfterStart(container);
             checkCameraMountCheckWhileDisabled(container);
             checkXButtonNeedsVision(container);
             for (AllianceStationID station : List.of(AllianceStationID.RED_1, AllianceStationID.BLUE_1)) {

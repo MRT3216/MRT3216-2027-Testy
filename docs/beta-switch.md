@@ -83,7 +83,8 @@ Tuner X cannot always see devices before a robot program runs. If the list is em
 
 The field's zero moved: it was the blue corner and is now the center, with X toward the blue wall. A wrong
 direction does not show as a build error, so check it by eye. **After every start of the code, point the robot
-away from the drivers and press Menu before the first push of the stick.** On blue the stick is reversed until then (on the old version it was red). Do every row on blocks, then on the floor at low speed.
+away from the drivers and press Menu before the first push of the stick.** Without it the stick is right on blue and reversed on red, as on
+the old version. Do every row on blocks, then on the floor at low speed.
 
 | Alliance in the Driver Station | Do | Must happen |
 |---|---|---|
@@ -94,6 +95,10 @@ away from the drivers and press Menu before the first push of the stick.** On bl
 | Red | Point the robot away from the driver, press Menu | Heading reads **0** degrees |
 | Red | The same stick checks | The same |
 | Both | Push the stick, then disable | Stops |
+
+Autos are picked in the dashboard under `Auto Choices`. The 2026 dashboards can't pick one any more: use an Elastic
+2027 beta. That it shows the choice was not tried. Before enabling, `/Auto Choices/selected/value` must be the auto you
+picked. If the dashboard can't pick, skip the autos. With nothing picked the robot stands still.
 
 After that, the autos, in this order, with 3 m x 2 m free in front of and to the left of the robot. Paths drive at
 most 1 m/s. They use BLine, new on this robot. In simulation every one stops within 3 cm of its end and stays there.

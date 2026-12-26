@@ -22,9 +22,11 @@ import org.wpilib.command3.Command;
 import org.wpilib.command3.Mechanism;
 import org.wpilib.command3.Scheduler;
 import org.wpilib.command3.Trigger;
+import org.wpilib.driverstation.RobotState;
 import org.wpilib.fields.Field;
 import org.wpilib.fields.FieldTag;
 import org.wpilib.hardware.hal.HAL;
+import org.wpilib.hardware.hal.RobotMode;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Pose3d;
 import org.wpilib.math.geometry.Rotation2d;
@@ -173,6 +175,8 @@ class TagApproachTest {
 
     private Scheduler bind() {
         assertTrue(HAL.initialize());
+        RobotState.clearUserProgramStarted(); // bound before the program starts, as on the robot
+        DriverStationSim.setRobotMode(RobotMode.TELEOPERATED);
         DriverStationSim.setEnabled(true);
         DriverStationSim.notifyNewData();
         Scheduler scheduler = Scheduler.getDefault();
@@ -190,6 +194,7 @@ class TagApproachTest {
                                 },
                                 target ->
                                         drive.runRepeatedly(() -> driveTargets.add(target)).named("Approach")));
+        RobotState.observeUserProgramStarting(); // until then the robot mode reads as UNKNOWN
         scheduler.run();
         assertTrue(scheduler.isRunning(teleop), "teleop drive runs by default");
         return scheduler;
