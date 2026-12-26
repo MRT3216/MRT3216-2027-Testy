@@ -88,6 +88,12 @@ public record TagMap(Field field, String name, boolean practice, Optional<String
             if (field.getFieldLength() <= 0.0 || field.getFieldWidth() <= 0.0) {
                 return fallback(official, officialName, practiceFile + " has no field size");
             }
+            if (OfficialField.originOf(field) == OfficialField.Origin.BLUE_CORNER) {
+                return fallback(
+                        official,
+                        officialName,
+                        practiceFile + " is measured from a corner; measure from the center of the area");
+            }
             return new TagMap(field, practiceFile, true, Optional.empty());
         } catch (Exception e) {
             return fallback(

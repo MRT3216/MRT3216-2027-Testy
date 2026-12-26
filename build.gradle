@@ -1,7 +1,7 @@
 plugins {
     id "java"
     id "application"
-    id "org.wpilib.GradleRIO" version "2027.0.0-alpha-7"
+    id "org.wpilib.GradleRIO" version "2027.1-1.0-beta"
     id "com.peterabeles.gversion" version "1.10"
 }
 
@@ -27,7 +27,7 @@ apply from: 'lib/mrtlib.gradle'
 // This is added by GradleRIO's backing project DeployUtils.
 deploy {
     targets {
-        systemcore(getTargetTypeClass('SystemCore')) {
+        systemcore(getTargetTypeClass('Systemcore')) {
             // Team number is loaded either from the .wpilib/wpilib_preferences.json
             // or from command line. If not found an exception will be thrown.
             team = project.wpilib.getTeamNumber()
@@ -66,27 +66,8 @@ task(replayWatch, type: JavaExec) {
     classpath = sourceSets.main.runtimeClasspath
 }
 
-// Converts an official WPILib field layout measured from the field center (WPILib 2027.1-1.0 beta and
-// later) to the blue corner origin this code uses. See src/main/deploy/apriltags/README.md.
-//     ./gradlew convertField -Pin=2027-game-welded.json -Pout=src/main/deploy/apriltags/official-2027-welded.json
-task(convertField, type: JavaExec) {
-    mainClass = "frc.robot.vision.OfficialField"
-    classpath = sourceSets.main.runtimeClasspath
-    args = [findProperty("in"), findProperty("out")].findAll { it != null }
-}
-
 run {
     standardInput = System.in
-}
-
-// Alpha 7 has no simulateJava task. Gradle takes the name as short for simulateExternalJava, which
-// reports success without starting anything. Alpha 8 brings its own simulateJava error.
-if (!tasks.names.contains('simulateJava')) {
-    tasks.register('simulateJava') {
-        doLast {
-            throw new GradleException("simulateJava does not start anything. Use ./gradlew run instead.")
-        }
-    }
 }
 
 dependencies {
@@ -112,7 +93,7 @@ dependencies {
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 
     def akitJson = new groovy.json.JsonSlurper().parseText(new File(projectDir.getAbsolutePath() + "/vendordeps/AdvantageKit.json").text)
-    annotationProcessor "org.littletonrobotics.akit:akit-autolog:$akitJson.version"
+    annotationProcessor "org.littletonrobotics.akit:akit-processor:$akitJson.version"
 }
 
 test {
