@@ -37,6 +37,11 @@ everyone knows where the AdvantageScope keys are. It fits one build-season week 
 - **Keep the Orange Pis unplugged** until someone has confirmed that their PhotonVision version
   matches the code (`dev-v2027.0.0-alpha-2-88-g14cc2298`). A mismatch can crash the robot code, in
   any phase.
+- **Only one update is allowed on Tuesday, Dec 29:** CTRE motors, sensors and the CANivore that are
+  older than 26.70 may go to 26.70 (phase 2). Don't update the SystemCore image or WPILib.
+- **These steps are for Testy's current versions** (WPILib 2027 alpha 7). If Daniel decides to switch
+  Testy to the 2027 beta, follow `docs/beta-switch.md` on branch `claude/project-thread-jrnd0r` for
+  versions and updates instead.
 - **Logs.** The code writes a `.wpilog` on the robot and publishes live data over NetworkTables.
   Open AdvantageScope, connect to the robot for live data, and download the log after each phase.
   Name the saved log after the phase (for example `phase4-wheel-radius.wpilog`).
@@ -136,9 +141,11 @@ corner. Robot disabled, on blocks.
 
 1. Open Phoenix Tuner X, connect to the robot, and pick the `Drivetrain` CANivore. You should see
    13 devices: 8 TalonFX, 4 CANcoder, 1 Pigeon 2.
-2. Write the firmware version of every device in the results log. The code needs 26.70.x on all 13.
-   If any device shows another version, don't update it, even if Tuner X offers to: stop and tell
-   Daniel.
+2. Write the firmware version of all 13 devices and the CANivore in the results log. The code needs
+   26.70. If all show 26.70, change nothing. On Tuesday, Dec 29, any that are older may be updated to
+   26.70 in Tuner X, with the robot disabled. Pick 26.70 by hand, never 27, and don't cut the power.
+   Write down the new version too. If any shows a version newer than 26.70, or an update fails, stop
+   and tell Daniel.
 3. For each module, use Tuner X's Blink on the drive motor, steer motor and CANcoder. Confirm the
    blinking device is in the corner the table says:
 
@@ -502,7 +509,7 @@ Fill one row per measurement. Commit the final values with the same date.
 |  | 0 | Moment of inertia estimate (kg·m²) |  |  |  |
 |  | 1 | Systemcore image version |  |  |  |
 |  | 1 | Average loop time (ms) |  |  |  |
-|  | 2 | Device firmware versions (need 26.70.x) |  |  |  |
+|  | 2 | Device and CANivore firmware, before and after (need 26.70) |  |  |  |
 |  | 2 | CANivore bus utilization (%) |  |  |  |
 |  | 3 | Encoder offsets FL / FR / BL / BR (rotations) |  |  |  |
 |  | 4a | Drive kS / kV (3-run average) |  |  |  |
