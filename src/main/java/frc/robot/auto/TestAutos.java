@@ -43,6 +43,16 @@ public final class TestAutos {
                 .withTimeout(Seconds.of(TIMED_SECONDS));
     }
 
+    /** Resets the pose to the path's start and follows it once, to measure where the robot stops. */
+    public static Command followOnce(BLineFollower paths, String pathName) {
+        return paths.build(BLinePaths.load(pathName)).withPoseReset();
+    }
+
+    /** Drives 2 m straight out and back, with the same check as {@link #sCurveAndBack}. */
+    public static Command outAndBack(SwerveDrive drive, BLineFollower paths) {
+        return returnCheck(drive, paths, "Forward 2m", "Back 2m", "Test - Out and Back (return check)");
+    }
+
     /**
      * Drives the S curve out and back, and logs where the robot thinks it ended relative to the
      * start, under {@code Auto/ReturnCheck}.
@@ -52,8 +62,14 @@ public final class TestAutos {
      * numbers together separate "the controller did not get there" from "odometry is wrong".
      */
     public static Command sCurveAndBack(SwerveDrive drive, BLineFollower paths) {
-        Path out = BLinePaths.load("S Curve");
-        Path back = BLinePaths.load("S Curve Return");
+        return returnCheck(
+                drive, paths, "S Curve", "S Curve Return", "Test - S Curve and Back (return check)");
+    }
+
+    private static Command returnCheck(
+            SwerveDrive drive, BLineFollower paths, String outName, String backName, String name) {
+        Path out = BLinePaths.load(outName);
+        Path back = BLinePaths.load(backName);
         return drive.run(
                         co -> {
                             co.await(paths.build(out).withPoseReset());
@@ -61,7 +77,7 @@ public final class TestAutos {
                             logReturnCheck(drive, out, false);
                         })
                 .whenCanceled(() -> logReturnCheck(drive, out, true))
-                .named("Test - S Curve and Back (return check)");
+                .named(name);
     }
 
     private static void logReturnCheck(SwerveDrive drive, Path out, boolean interrupted) {

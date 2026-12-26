@@ -95,11 +95,13 @@ away from the drivers and press Menu before the first push of the stick.** On bl
 | Red | The same stick checks | The same |
 | Both | Push the stick, then disable | Stops |
 
-This branch has only the two autos below. **Drive Forward 2m** and **Out and Back** used PathPlanner and are not here, so skip
-those steps in the older plan.
+After that, the autos, in this order, with 3 m x 2 m free in front of and to the left of the robot. Paths drive at
+most 1 m/s. They use BLine, new on this robot. In simulation every one stops within 3 cm of its end and stays there.
 
-After that: the auto **Test - Drive Forward (timed, no path)**, with 3 m free in front. Then stop for the day, or
-**Test - S Curve and Back**, which uses BLine, new on this robot.
+1. **Test - Drive Forward (timed, no path)**
+2. **Test - Drive Forward 2m**
+3. **Test - Out and Back (return check)**
+4. **Test - S Curve and Back (return check)**
 
 **Stop and go back** when a wheel turns the wrong way, the robot moves by itself, the code restarts, or a device
 drops off the bus twice.

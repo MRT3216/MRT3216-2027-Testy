@@ -31,9 +31,10 @@ public final class DriveConstants {
     /**
      * BLine path-following gains, set in simulation, not on a robot. BLine has no motion profile: it brakes
      * at {@code kP * speed}, so translation kP times the path's top speed must stay under its
-     * acceleration limit ({@code deploy/autos/config.json}) or the robot overshoots the end.
+     * acceleration limit ({@code deploy/autos/config.json}) or the robot overshoots the end. The limits
+     * are gentle, 1 m/s and 2 m/s², so the wheels don't slip on carpet: 1.8 * 1 stays under 2.
      */
-    public static final double PATH_TRANSLATION_KP = 3.0;
+    public static final double PATH_TRANSLATION_KP = 1.8;
 
     public static final double PATH_ROTATION_KP = 3.0;
     public static final double PATH_CROSS_TRACK_KP = 2.0;

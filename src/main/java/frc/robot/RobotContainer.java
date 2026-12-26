@@ -197,6 +197,9 @@ public class RobotContainer implements RobotBody {
     private void addTestRoutines() {
         // Starter autos (see TestAutos).
         autoChooser.add("Test - Drive Forward (timed, no path)", TestAutos.driveForwardTimed(drive));
+        autoChooser.add("Test - Drive Forward 2m", TestAutos.followOnce(paths, "Forward 2m"));
+        autoChooser.add("Test - Out and Back (return check)", TestAutos.outAndBack(drive, paths));
+        autoChooser.add("Test - S Curve", TestAutos.followOnce(paths, "S Curve"));
         autoChooser.add(
                 "Test - S Curve and Back (return check)", TestAutos.sCurveAndBack(drive, paths));
 
@@ -280,17 +283,26 @@ public class RobotContainer implements RobotBody {
                                 .named("Camera Mount Check"));
 
         // Menu (Start): reset the heading so the robot's front faces away from our driver station.
+        // Enabled, it takes the drive, which ends whatever was driving: a drive to a tag would go on to
+        // a target that is wrong in the new heading. A command that requires the drive cannot start
+        // while disabled, and there is nothing to end then.
+        Command takeTheDrive = drive.run(co -> resetHeading()).named("Reset Heading, Enabled");
         driver.menu()
                 .onTrue(
-                        // Requires nothing, so it also works while disabled: a command that requires
-                        // the drive cannot start until the robot is enabled.
                         Command.noRequirements(
-                                        co ->
-                                                drive.setPose(
-                                                        new Pose2d(
-                                                                drive.getPose().getTranslation(),
-                                                                AllianceFlipUtil.awayFromDrivers())))
+                                        co -> {
+                                            if (RobotState.isEnabled()) {
+                                                co.await(takeTheDrive);
+                                            } else {
+                                                resetHeading();
+                                            }
+                                        })
                                 .named("Reset Heading"));
+    }
+
+    private void resetHeading() {
+        drive.setPose(
+                new Pose2d(drive.getPose().getTranslation(), AllianceFlipUtil.awayFromDrivers()));
     }
 
     /**

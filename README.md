@@ -113,12 +113,16 @@ robot.
 | Auto | What it checks |
 |---|---|
 | Test - Drive Forward (timed, no path) | Drives 1 m/s forward for 2 s. No path, odometry or vision: try it first |
+| Test - Drive Forward 2m | 2 m straight on a path. Measure where the robot stops |
+| Test - Out and Back (return check) | The same 2 m and back, facing forward. Logs `Auto/ReturnCheck` like the S curve |
+| Test - S Curve | The way out of the S curve, once |
 | Test - S Curve and Back (return check) | 2 m forward, 1.5 m left, turning to face left while driving, then back. Logs under `Auto/ReturnCheck` how far odometry says it ended from the start |
 
 For a return check, tape the start spot on the floor. `Auto/ReturnCheck/ErrorMeters` is the
 path-following error as odometry sees it; the tape-to-robot distance after the run is odometry
 drift. Path gains are `PATH_TRANSLATION_KP`, `PATH_ROTATION_KP` and `PATH_CROSS_TRACK_KP` in
-`DriveConstants`; speed limits are in `src/main/deploy/autos/config.json`. A unit test loads every
+`DriveConstants`; speed limits are in `src/main/deploy/autos/config.json` (1 m/s and 2 m/s², gentle enough for
+carpet). Translation kP times the speed must stay under the acceleration limit; a unit test checks it. A unit test loads every
 path, so a broken path fails the build.
 
 ## Running

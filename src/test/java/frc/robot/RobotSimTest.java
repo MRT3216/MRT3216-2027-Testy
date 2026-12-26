@@ -20,7 +20,9 @@ import org.junit.jupiter.api.Test;
 import org.littletonrobotics.junction.LogDataReceiver;
 import org.littletonrobotics.junction.LogTable;
 import org.littletonrobotics.junction.Logger;
+import org.mrt3216.lib.auto.BLineFollower;
 import org.mrt3216.lib.auto.DriveToPose;
+import org.mrt3216.lib.drive.SwerveDrive;
 import org.mrt3216.lib.util.AllianceFlipUtil;
 import org.mrt3216.lib.util.GeometryUtil;
 import org.mrt3216.lib.util.LoggedTunableNumber;
@@ -34,6 +36,8 @@ import org.wpilib.hardware.hal.RobotMode;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Transform2d;
+import org.wpilib.math.geometry.Translation2d;
+import org.wpilib.math.kinematics.ChassisVelocities;
 import org.wpilib.networktables.NetworkTableEntry;
 import org.wpilib.networktables.NetworkTableInstance;
 import org.wpilib.simulation.DriverStationSim;
@@ -81,6 +85,10 @@ class RobotSimTest {
     /** Loops that run past the timeout, with margin (to 2.4 s). */
     private static final int PAST_TIMEOUT_LOOPS =
             (int) Math.round(0.6 * TestAutos.TIMED_SECONDS / LOOP_SECONDS);
+    /** The acceleration limit in {@code autos/config.json}. */
+    private static final double PATH_MAX_ACCELERATION = 2.0;
+    /** Measured over 0.1 s, so one uneven loop does not count. */
+    private static final int ACCELERATION_LOOPS = 5;
     private static final long LOOP_PAUSE_MS = 5;
     private static final long SLOW_LOOP_MS = 250;
 
@@ -223,6 +231,11 @@ class RobotSimTest {
             }
         }
 
+        checkMenuEndsADriveToATag(container);
+        Scheduler.getDefault().schedule(resetOdom(container, facingTag));
+        loops(container, CONFIRM_LOOPS);
+        assertTrue(holdingXDrivesToATag(container), "X works again once the heading is right");
+
         setCamerasOn(false, container);
         loops(container, (int) Math.ceil(TeleopTuning.MAX_VISION_AGE_SECS / LOOP_SECONDS));
         assertFalse(holdingXDrivesToATag(container), "X with the last confirmation too old");
@@ -346,24 +359,89 @@ class RobotSimTest {
         loops(container, 2);
     }
 
-    /** Runs the BLine auto to its end and checks where the simulated robot stopped. */
-    private void checkBLineAuto(RobotContainer container) throws InterruptedException {
+    /**
+     * Runs each BLine auto to its end. The robot may not pass the end of a path, brake harder than the
+     * limit in {@code autos/config.json}, or keep moving once the auto is over.
+     */
+    private void checkBLineAutos(RobotContainer container) throws InterruptedException {
+        SwerveDrive drive = container.getDrive();
+        BLineFollower paths = container.getPaths();
+        checkBLineAuto(container, TestAutos.followOnce(paths, "Forward 2m"), 3.0, 2.0, 0.0);
+        checkBLineAuto(container, TestAutos.outAndBack(drive, paths), 1.0, 2.0, 0.0);
+        checkBLineAuto(container, TestAutos.followOnce(paths, "S Curve"), 3.0, 3.5, 90.0);
+        checkBLineAuto(container, TestAutos.sCurveAndBack(drive, paths), 1.0, 2.0, 0.0);
+    }
+
+    private void checkBLineAuto(
+            RobotContainer container, Command auto, double endX, double endY, double endDegrees)
+            throws InterruptedException {
+        String name = auto.name() + " to x " + endX + ", y " + endY;
         setMode(RobotMode.AUTONOMOUS, true);
-        Command auto = TestAutos.sCurveAndBack(container.getDrive(), container.getPaths());
         Scheduler.getDefault().schedule(auto);
+        loop(container); // resets the pose
         double farthestX = 0.0;
+        double nearestX = Double.POSITIVE_INFINITY;
         double seconds = 0.0;
-        while (Scheduler.getDefault().isScheduledOrRunning(auto) && seconds < 15.0) {
+        double hardest = 0.0;
+        double fastest = 0.0;
+        List<Translation2d> velocities = new ArrayList<>();
+        while (Scheduler.getDefault().isScheduledOrRunning(auto) && seconds < 20.0) {
             loop(container);
             seconds += LOOP_SECONDS;
-            farthestX = Math.max(farthestX, robot(container).getX());
+            Pose2d pose = robot(container);
+            farthestX = Math.max(farthestX, pose.getX());
+            nearestX = Math.min(nearestX, pose.getX());
+            ChassisVelocities field = container.getDrive().getFieldVelocities();
+            velocities.add(new Translation2d(field.vx, field.vy));
+            fastest = Math.max(fastest, velocities.getLast().getNorm());
+            int before = velocities.size() - 1 - ACCELERATION_LOOPS;
+            if (before >= 0) {
+                hardest =
+                        Math.max(
+                                hardest,
+                                velocities.getLast().getDistance(velocities.get(before))
+                                        / (ACCELERATION_LOOPS * LOOP_SECONDS));
+            }
         }
-        assertFalse(Scheduler.getDefault().isScheduledOrRunning(auto), "the auto ends by itself");
-        assertEquals(3.0, farthestX, 0.1, "the auto reaches the far end of the S curve");
+        double endSpeed = velocities.getLast().getNorm();
+        assertFalse(Scheduler.getDefault().isScheduledOrRunning(auto), name + " ends by itself");
         Pose2d end = robot(container);
-        assertEquals(0.0, end.getTranslation().getDistance(new Pose2d(1.0, 2.0, Rotation2d.ZERO).getTranslation()), 0.1);
-        assertEquals(0.0, end.getRotation().getDegrees(), 4.0);
+        loops(container, 50);
+        Pose2d later = robot(container);
+        System.out.printf(
+                "%s: %.1f s, x %.3f to %.3f, %.2f m/s, %.2f m/s^2, %.2f m/s at the end, then moved %.3f m%n",
+                name, seconds, nearestX, farthestX, fastest, hardest, endSpeed,
+                later.getTranslation().getDistance(end.getTranslation()));
+        assertEquals(3.0, farthestX, 0.05, name + " reaches the far end and does not pass it");
+        assertTrue(nearestX > 0.95, name + " does not pass its start on the way back, got " + nearestX);
+        assertTrue(hardest < PATH_MAX_ACCELERATION * 1.25, name + " is gentle, got " + hardest + " m/s^2");
+        assertTrue(endSpeed < 0.2, name + " is slow at its end, got " + endSpeed + " m/s");
+        assertEquals(0.0, later.getTranslation().getDistance(new Translation2d(endX, endY)), 0.05, name);
+        assertEquals(endDegrees, later.getRotation().getDegrees(), 4.0, name);
+        assertEquals(
+                0.0, later.getTranslation().getDistance(end.getTranslation()), 0.03, name + " stays stopped");
         setMode(RobotMode.AUTONOMOUS, false);
+        loops(container, 2);
+    }
+
+    /** Menu changes the heading, and with it where the tag seems to be: the drive to it must end. */
+    private void checkMenuEndsADriveToATag(RobotContainer container) throws InterruptedException {
+        XboxControllerSim driver = new XboxControllerSim(0);
+        driver.setXButton(true);
+        driver.notifyNewData();
+        loops(container, 3);
+        assertTrue(drivingToPose(container), "test setup: X drives to the tag");
+        driver.setMenuButton(true);
+        driver.notifyNewData();
+        for (int i = 0; i < 25; i++) {
+            loop(container);
+            assertFalse(i > 0 && drivingToPose(container), "Menu ends the drive to the tag, loop " + i);
+        }
+        assertEquals(0.0, robot(container).getRotation().getDegrees(), 1.0, "Menu reset the heading");
+        assertEquals("[Joystick Drive]", runningOnDrive(container), "the sticks have the drive again");
+        driver.setMenuButton(false);
+        driver.setXButton(false);
+        driver.notifyNewData();
         loops(container, 2);
     }
 
@@ -429,7 +507,7 @@ class RobotSimTest {
                 setAlliance(station);
                 loops(container, 2); // the code reads the alliance once per loop
                 checkTeleopDriving(container);
-                checkBLineAuto(container);
+                checkBLineAutos(container);
                 checkDisableDuringAuto(container);
             }
             checkSysId(container);
