@@ -31,6 +31,7 @@ import org.mrt3216.lib.vision.VisionIOLimelight;
 import org.mrt3216.lib.vision.VisionIOPhotonVision;
 import org.mrt3216.lib.vision.VisionIOPhotonVisionSim;
 import org.wpilib.command2.Command;
+import org.wpilib.command2.Command.InterruptionBehavior;
 import org.wpilib.command2.Commands;
 import org.wpilib.command2.SubsystemBase;
 import org.wpilib.command2.button.CommandXboxController;
@@ -249,8 +250,12 @@ public class RobotContainer implements RobotBody {
         // A (hold): keep driving, but hold the heading snapped to the nearest 45 degrees.
         driver.a().whileTrue(holdHeading);
 
-        // B (hold): lock the wheels in an X.
-        driver.b().whileTrue(Commands.run(drive::stopWithX, drive));
+        // B (hold): lock the wheels in an X. While B is held, A, X and Menu do nothing: any of them
+        // would end the lock, and the sticks would drive with B still held.
+        driver.b()
+                .whileTrue(
+                        Commands.run(drive::stopWithX, drive)
+                                .withInterruptBehavior(InterruptionBehavior.CANCEL_INCOMING));
 
         // X (hold): drive to 1 m in front of the closest AprilTag. Good for checking vision
         // accuracy: the robot should stop square to the tag at the same spot every time.
