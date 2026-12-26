@@ -82,8 +82,8 @@ Tuner X cannot always see devices before a robot program runs. If the list is em
 ## 6. First drive
 
 The field's zero moved: it was the blue corner and is now the center, with X toward the blue wall. A wrong
-direction does not show as a build error, so check it by eye. **After every start of the code, press Menu before the
-first push of the stick.** On blue the stick is reversed until then (on the old version it was red). Do every row on blocks, then on the floor at low speed.
+direction does not show as a build error, so check it by eye. **After every start of the code, point the robot
+away from the drivers and press Menu before the first push of the stick.** On blue the stick is reversed until then (on the old version it was red). Do every row on blocks, then on the floor at low speed.
 
 | Alliance in the Driver Station | Do | Must happen |
 |---|---|---|
