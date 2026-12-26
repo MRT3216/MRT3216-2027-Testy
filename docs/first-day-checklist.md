@@ -53,7 +53,7 @@ If the swerve ever moves off the CANivore onto a SystemCore CAN port: CAN FD off
 After every deploy or code restart, wait 10 seconds before anyone enables. If a motor keeps going,
 disable, restart the code and wait 10 seconds again.
 
-- [ ] SystemCore image version: ________ (needs 14; if not, don't update: stop and tell Daniel)
+- [ ] SystemCore image version: ________ (needs 2027.1; see [beta-switch.md](beta-switch.md))
 - [ ] `./gradlew build` passes, then WPILib: Deploy; console shows `Robot program starting`.
 - [ ] Driver Station: communications, code and joystick all green; voltage close to the tester.
 - [ ] AdvantageScope metadata: `GitSHA` matches and `GitDirty` says `All changes committed`.
@@ -65,7 +65,7 @@ disable, restart the code and wait 10 seconds again.
 ## 4. CAN devices (Phoenix Tuner X, `Drivetrain` CANivore)
 
 - [ ] 13 devices: 8 TalonFX, 4 CANcoder, 1 Pigeon 2.
-- [ ] Firmware on all 13: ________ (needs 26.70.x; if not, don't update: stop and tell Daniel)
+- [ ] Firmware on all 13: ________ (needs 27.0.x; see [beta-switch.md](beta-switch.md))
 - [ ] Blink confirms each corner (fix wrong IDs in Tuner X, not in code):
 
 | Corner | Log key | Drive | Steer | CANcoder | ✓ |

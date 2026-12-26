@@ -1,5 +1,8 @@
 # Testy first-day test plan
 
+> **This is the WPILib beta branch.** For versions, firmware, images and field directions,
+> [beta-switch.md](beta-switch.md) is right and this older plan is not.
+
 The working copy, where students fill in results and leave comments, is the
 [Testy 2027 first-day test plan](https://claude.ai/artifact/Xaujde5dGhNRowJ7ZPJRmP) doc. This file is
 a snapshot of it from Dec 10, 2026. When the plan changes, update both.
