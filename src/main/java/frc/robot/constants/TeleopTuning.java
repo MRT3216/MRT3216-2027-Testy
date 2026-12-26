@@ -29,6 +29,12 @@ public final class TeleopTuning {
         return Math.copySign(scaled, stick);
     }
 
+    /** Menu (Start) resets the heading only after being held this long, so a stray press does not. */
+    public static final double HEADING_RESET_HOLD_SECS = 0.5;
+
+    /** A stick pushed further than this from its center (0 to 1) cancels the X-button drive. */
+    public static final double FIRM_STICK_PUSH = 0.5;
+
     /** The X button drives to this distance in front of the chosen tag. */
     public static final double TAG_APPROACH_DISTANCE_METERS = 1.0;
 

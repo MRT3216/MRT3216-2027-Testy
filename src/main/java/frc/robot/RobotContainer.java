@@ -33,10 +33,13 @@ import org.mrt3216.lib.vision.VisionIOPhotonVisionSim;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.Commands;
 import org.wpilib.command2.SubsystemBase;
+import org.wpilib.command2.button.CommandGenericHID;
 import org.wpilib.command2.button.CommandXboxController;
+import org.wpilib.command2.button.Trigger;
 import org.wpilib.command2.sysid.SysIdRoutine;
 import org.wpilib.driverstation.DriverStationErrors;
 import org.wpilib.driverstation.RobotState;
+import org.wpilib.driverstation.XboxController;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.system.Filesystem;
@@ -69,6 +72,12 @@ public class RobotContainer implements RobotBody {
                     Alert.Level.HIGH);
 
     private final CommandXboxController driver = new CommandXboxController(0);
+
+    /** X must be let go and pressed again before it works (see {@link #xMayDrive}). */
+    private boolean xNeedsANewPress = false;
+
+    /** Menu was held during auto, so it must be let go and pressed again before it works. */
+    private boolean menuNeedsANewPress = false;
 
     // Inputs for the camera mount check (see configureBindings)
     private final LoggedTunableNumber checkCamera = new LoggedTunableNumber("TransformCheck/Camera", 0);
@@ -215,18 +224,38 @@ public class RobotContainer implements RobotBody {
         }
     }
 
+    /**
+     * True while the button is held and the driver has the robot: enabled, and not in auto. A button
+     * already down when teleop starts then counts as pressed at that moment. The button alone would
+     * do nothing until pressed again, since {@code whileTrue} only starts a command on the change to
+     * pressed, and no command starts while the robot is disabled.
+     */
+    private static Trigger whileDriverEnabled(Trigger button) {
+        return button.and(() -> RobotState.isEnabled() && !RobotState.isAutonomous());
+    }
+
+    /** True while auto is enabled. False while disabled before a match, even with auto selected. */
+    private static boolean autoIsRunning() {
+        return RobotState.isEnabled() && RobotState.isAutonomous();
+    }
+
     private void configureBindings() {
-        // Left stick drives (field relative), right stick X turns.
+        // Left stick drives (field relative), right stick X turns. In auto the sticks count as let go:
+        // this command also runs when an auto has finished early, or when none was chosen.
         drive.setDefaultCommand(
                 DriveCommands.joystickDrive(
                         drive,
                         DriveConstants.TELEOP,
-                        () -> -driver.getLeftY(),
-                        () -> -driver.getLeftX(),
-                        () -> TeleopTuning.scaleTurnStick(-driver.getRightX(), DriveConstants.TELEOP.deadband())));
+                        () -> autoIsRunning() ? 0.0 : -driver.getLeftY(),
+                        () -> autoIsRunning() ? 0.0 : -driver.getLeftX(),
+                        () ->
+                                autoIsRunning()
+                                        ? 0.0
+                                        : TeleopTuning.scaleTurnStick(
+                                                -driver.getRightX(), DriveConstants.TELEOP.deadband())));
 
         // A (hold): keep driving, but hold the heading snapped to the nearest 45 degrees.
-        driver.a()
+        whileDriverEnabled(driver.a())
                 .whileTrue(
                         Commands.defer(
                                 () -> {
@@ -241,15 +270,17 @@ public class RobotContainer implements RobotBody {
                                 java.util.Set.of(drive)));
 
         // B (hold): lock the wheels in an X.
-        driver.b().whileTrue(Commands.run(drive::stopWithX, drive));
+        whileDriverEnabled(driver.b()).whileTrue(Commands.run(drive::stopWithX, drive));
 
         // X (hold): drive to 1 m in front of the closest AprilTag. Good for checking vision
         // accuracy: the robot should stop square to the tag at the same spot every time.
         // Latch the target on press. The proxy only takes the drive when a valid target exists.
         // The guard also cancels the command if a practice tag map trips the field interlock.
         // With no recent camera confirmation of the robot's position, X does nothing.
+        // A firm stick push ends the drive, and it stays ended until X is pressed again. Auto ignores X.
+        // Not whileDriverEnabled: the robot must not drive itself as soon as it is enabled.
         tagMapInterlock
-                .guard(driver.x())
+                .guard(new Trigger(this::xMayDrive))
                 .whileTrue(
                         TagApproach.latchedApproach(
                                 this::tagApproachTarget,
@@ -274,8 +305,12 @@ public class RobotContainer implements RobotBody {
                                                                 Rotation2d.fromDegrees(checkRobotDeg.get()))),
                                 java.util.Set.of(vision)));
 
-        // Menu (Start): reset the heading so the robot's front faces away from our driver station.
-        driver.menu()
+        // Menu (Start), held for half a second: reset the heading so the robot's front faces away
+        // from our driver station. A stray press would leave the sticks steering the wrong way, so a
+        // quick one does nothing. Works while disabled, but not during auto, which it would end.
+        // It ends A, B or X until that button is pressed again: A holds a heading from before the reset.
+        new Trigger(this::menuMayReset)
+                .debounce(TeleopTuning.HEADING_RESET_HOLD_SECS)
                 .onTrue(
                         Commands.runOnce(
                                         () ->
@@ -285,6 +320,40 @@ public class RobotContainer implements RobotBody {
                                                                 AllianceFlipUtil.apply(Rotation2d.ZERO))),
                                         drive)
                                 .ignoringDisable(true));
+    }
+
+    /**
+     * True while X is held, until a stick is pushed firmly; then false until X is let go and pressed
+     * again. X held during auto also needs a new press, so it neither takes the robot from the auto
+     * nor drives it as teleop starts. Part of the button, not an {@code until} on the command: the
+     * scheduler reads buttons before it runs commands, so the drive to the tag does not run even once
+     * more after the push.
+     */
+    private boolean xMayDrive() {
+        boolean held = driver.x().getAsBoolean();
+        xNeedsANewPress = held && (xNeedsANewPress || driverPushesAStickFirmly() || autoIsRunning());
+        return held && !xNeedsANewPress;
+    }
+
+    /** True while Menu is held, unless it was held during auto: then it needs a new press. */
+    private boolean menuMayReset() {
+        boolean held = driver.menu().getAsBoolean();
+        menuNeedsANewPress = held && (menuNeedsANewPress || autoIsRunning());
+        return held && !menuNeedsANewPress;
+    }
+
+    /**
+     * True when the driver is asking to drive or turn: the left stick is past halfway from its center
+     * in any direction, or the right stick is past halfway to either side. Raw axes, because {@code
+     * getLeftX()} and the others take out a deadband and stretch the rest: 0.5 there is not halfway.
+     */
+    private boolean driverPushesAStickFirmly() {
+        CommandGenericHID raw = driver.getHID();
+        double leftX = raw.getRawAxis(XboxController.Axis.LEFT_X.value);
+        double leftY = raw.getRawAxis(XboxController.Axis.LEFT_Y.value);
+        double rightX = raw.getRawAxis(XboxController.Axis.RIGHT_X.value);
+        return Math.hypot(leftX, leftY) > TeleopTuning.FIRM_STICK_PUSH
+                || Math.abs(rightX) > TeleopTuning.FIRM_STICK_PUSH;
     }
 
     /**
@@ -300,7 +369,7 @@ public class RobotContainer implements RobotBody {
                     "X (drive to tag) ignored, no recent vision: "
                             + (Double.isNaN(age)
                                     ? "no camera agrees with the robot's position and heading. Show it a tag; if that does"
-                                            + " not help, reset the heading."
+                                            + " not help, hold Menu to reset the heading."
                                     : String.format(
                                             "a camera last confirmed the robot's position %.1f s ago.", age)),
                     false);

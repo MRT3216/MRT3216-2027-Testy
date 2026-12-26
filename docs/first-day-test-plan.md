@@ -227,8 +227,8 @@ modules. If it moves on the right side only, the coupling sign is wrong there: r
 1. Robot disabled, lift it off the blocks and rotate it by hand counter-clockwise (seen from above)
    by about 90°.
 2. `Drive/Gyro/yawPosition` must increase by about 90°. Clockwise must decrease it.
-3. Press Menu (Start) to reset the heading. The robot pose heading in `Odometry/Robot` should become 0° (blue
-   alliance) with the robot facing away from the driver station.
+3. Hold Menu (Start) for half a second to reset the heading. The robot pose heading in
+   `Odometry/Robot` should become 0° (blue alliance) with the robot facing away from the driver station.
 
 **Pass:** all wheels read 0° ± 2° when straight; forward, left and counter-clockwise commands make
 the expected wheel motion on every module; measured and setpoint arrows overlap within 5° at steady
@@ -303,7 +303,7 @@ baseline that vision must correct. Turn vision off for this phase by covering th
 (or unplugging the Orange Pis), so `Vision/Summary/FusedCount` stays at 0.
 
 **Set up:** mark a start spot with tape: a 30 cm cross, and a line showing the robot's heading. Put
-the robot's center on the cross, square to the line. Press Menu (Start) so the heading reads 0°. In
+the robot's center on the cross, square to the line. Hold Menu (Start) for half a second so the heading reads 0°. In
 AdvantageScope, add a 2D Field tab with `Odometry/Robot`, and a Line Graph with `Odometry/Robot` X,
 Y and rotation.
 
@@ -414,7 +414,9 @@ bias.
    `YAW_RATE` or `NO_TAGS`. Many `HEADING_MISMATCH`, `OUTSIDE_FIELD` or `Z_ERROR` rejections point to
    a bad mount, bad calibration or bad timestamps.
 4. Accuracy check: hold X to drive to 1 m in front of the nearest tag. Do it 5 times from different
-   start spots, and mark where the bumper stops each time.
+   start spots, and mark where the bumper stops each time. Leave the sticks alone: pushing the
+   left one past halfway, or the right one past halfway to the side, cancels the drive until X is
+   pressed again.
 
 **Pass:** after the push, the pose recovers within 0.5 to 1 s with no visible jitter while still
 (jitter means k too small, slow recovery means k too large). Heading never jumps when tags come

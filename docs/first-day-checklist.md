@@ -95,7 +95,7 @@ disable, restart the code and wait 10 seconds again.
 - [ ] Steer-to-drive coupling: steer each module two turns in Tuner X; `drivePositionRad` moves
   under 0.5 rad per turn. Right side flat too? Yes / No (coupling 3.57, `TunerConstants.java:88`)
 - [ ] Gyro: a quarter turn counter-clockwise raises `Drive/Gyro/yawPosition` by 90° ± 2°.
-- [ ] Menu (Start) resets heading to 0° facing away from the driver station.
+- [ ] Holding Menu (Start) for half a second resets heading to 0° facing away from the driver station.
 
 ## 6. Later in the week (phase 4)
 

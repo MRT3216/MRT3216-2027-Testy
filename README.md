@@ -42,8 +42,19 @@ The full submodule cheat sheet (pulling, updating the lib, changing lib code) is
 | A (hold) | Hold heading, snapped to the nearest 45 degrees |
 | B (hold) | Lock wheels in an X |
 | X (hold) | Drive to 1 m in front of the nearest AprilTag that faces the robot (vision accuracy check) |
-| Start | Reset heading: robot front faces away from our driver station |
+| Menu (Start) (hold half a second) | Reset heading: robot front faces away from our driver station. A quick press does nothing |
 | View | Camera mount check (see below) |
+
+The sticks, A, B, X and Menu do nothing during auto, also after the auto has finished. A and B also work
+when they are already held as teleop starts. X must be pressed after teleop starts, so enabling never
+makes the robot drive itself. Menu held since auto must also be pressed again.
+
+Resetting the heading with Menu while A, B or X is held ends what that button was doing. Let go of the
+button and press it again.
+
+While X is held, pushing the left stick past halfway in any direction, or the right stick past halfway
+to the side, cancels the drive and gives the driver control at once. Press X again to restart it. X
+does nothing if a stick is already pushed that far.
 
 X does nothing until a camera has confirmed the robot's position and heading within the last second,
 and the Driver Station prints why. `Vision/Confirmation` in the log shows whether the position is confirmed.
