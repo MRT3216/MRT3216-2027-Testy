@@ -42,6 +42,7 @@ The laptop needs 64-bit Windows 11.
 
 - [ ] Photo of the SystemCore's label, and of its web page: image version, team number, network settings, packages.
 - [ ] In Tuner X, a photo of the device list: every ID, name, firmware version and license.
+- [ ] Check that the drive and steer motors are Kraken X60. The code assumes it (`TunerConstants`). If not, stop and tell Claude.
 - [ ] For each of the 13 devices, copy its configs (clipboard icon) into a text file. The code sets the drive,
       steer, CANcoder and Pigeon settings itself at every start; IDs, names and licenses are not in the code.
 - [ ] Copy the logs off the robot.
@@ -68,8 +69,10 @@ Tuner X cannot always see devices before a robot program runs. If the list is em
 ## 5. First start, on blocks, disabled
 
 1. In **WPILib 2027 beta** VS Code, on the branch: `./gradlew build`, then WPILib: Deploy Robot Code.
-2. Wait 10 seconds before anyone enables, after every start. (In simulation, the old Phoenix could keep a motor
-   running after a stop. CTRE's notes don't say that this is fixed.)
+2. **Wait 10 seconds before anyone enables, after every start.** In simulation, Phoenix 27.0.0-beta-1 has the same
+   fault as 26.70: a motor whose command changes about 3 seconds after the start can keep its old command.
+   **If a motor keeps going when it should have stopped, disable at once.** Restart the code, wait 10 seconds and
+   only then enable. Enabling again without a restart can start the motor again.
 3. The Driver Station is green, the CANivore's 13 devices answer, and no alert is on except for the unplugged cameras
    and the serial number.
 4. Turn each wheel by hand: `Drive/Module0` to `3` follow. Point all wheels straight ahead: the four angles are close to 0.
@@ -79,7 +82,8 @@ Tuner X cannot always see devices before a robot program runs. If the list is em
 ## 6. First drive
 
 The field's zero moved: it was the blue corner and is now the center, with X toward the blue wall. A wrong
-direction does not show as a build error, so check it by eye. Do every row on blocks, then on the floor at low speed.
+direction does not show as a build error, so check it by eye. **After every start of the code, press Menu before the
+first push of the stick.** On blue the stick is reversed until then (on the old version it was red). Do every row on blocks, then on the floor at low speed.
 
 | Alliance in the Driver Station | Do | Must happen |
 |---|---|---|
@@ -90,6 +94,9 @@ direction does not show as a build error, so check it by eye. Do every row on bl
 | Red | Point the robot away from the driver, press Menu | Heading reads **0** degrees |
 | Red | The same stick checks | The same |
 | Both | Push the stick, then disable | Stops |
+
+This branch has only the two autos below. **Drive Forward 2m** and **Out and Back** used PathPlanner and are not here, so skip
+those steps in the older plan.
 
 After that: the auto **Test - Drive Forward (timed, no path)**, with 3 m free in front. Then stop for the day, or
 **Test - S Curve and Back**, which uses BLine, new on this robot.
