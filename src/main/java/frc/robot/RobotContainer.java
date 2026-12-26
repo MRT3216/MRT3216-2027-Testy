@@ -246,8 +246,13 @@ public class RobotContainer implements RobotBody {
                                         })
                                 .named("Hold Nearest 45"));
 
-        // B (hold): lock the wheels in an X.
-        driver.b().whileTrue(drive.runRepeatedly(drive::stopWithX).named("X Lock"));
+        // B (hold): lock the wheels in an X. While B is held, A, X and Menu do nothing: any of them
+        // would end the lock, and the sticks would drive with B still held.
+        driver.b()
+                .whileTrue(
+                        drive.runRepeatedly(drive::stopWithX)
+                                .withPriority(Command.DEFAULT_PRIORITY + 1)
+                                .named("X Lock"));
 
         // X (hold): drive to 1 m in front of the closest AprilTag. Good for checking vision
         // accuracy: the robot should stop square to the tag at the same spot every time.

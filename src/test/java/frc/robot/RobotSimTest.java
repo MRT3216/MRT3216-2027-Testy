@@ -249,6 +249,15 @@ class RobotSimTest {
         loops(container, 2);
     }
 
+    /** B keeps the wheels locked while A, X or Menu is pressed, where X would drive to a tag. */
+    private void checkBLock(RobotContainer container) throws InterruptedException {
+        setMode(RobotMode.TELEOPERATED, true);
+        Scheduler.getDefault().schedule(resetOdom(container, spotFacingATag()));
+        loops(container, CONFIRM_LOOPS);
+        assertTrue(holdingXDrivesToATag(container), "test setup: X would drive to a tag here");
+        new BLockSim(container.getDrive(), count -> loops(container, count)).check();
+    }
+
     /** Picks an auto the way a 2027 dashboard does: it writes the name next to the current choice. */
     private void checkDashboardPicksTheAuto(RobotContainer container) throws InterruptedException {
         try (StringPublisher pick =
@@ -547,6 +556,7 @@ class RobotSimTest {
             checkStickRightAfterStart(container);
             checkCameraMountCheckWhileDisabled(container);
             checkXButtonNeedsVision(container);
+            checkBLock(container);
             for (AllianceStationID station : List.of(AllianceStationID.RED_1, AllianceStationID.BLUE_1)) {
                 setAlliance(station);
                 loops(container, 2); // the code reads the alliance once per loop

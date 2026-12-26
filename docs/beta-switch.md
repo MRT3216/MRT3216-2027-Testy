@@ -91,13 +91,13 @@ the old version. Do every row on blocks, then on the floor at low speed.
 | Blue | Point the robot away from the driver, press Menu | Heading reads **180** degrees |
 | Blue | Left stick forward, then left | Away from the driver, then to the driver's left |
 | Blue | Turn the robot 90 degrees, stick forward | Still away from the driver |
-| Blue | Sticks released: hold B, let go, then hold A | Wheels in an X, then the heading holds. **B is not a safe stop:** if A or Menu is pressed while B is held, the sticks drive the robot, and still do after A or Menu is let go. To stop it, disable |
+| Blue | Hold B and push the stick, then also tap A and Menu | Wheels in an X, the robot stays. A and Menu do nothing while B is held |
+| Blue | Let go of B, then hold A | The heading holds |
 | Red | Point the robot away from the driver, press Menu | Heading reads **0** degrees |
 | Red | The same stick checks | The same |
 | Both | Push the stick, then disable | Stops |
 
-If a wheel keeps turning after the sticks are released, disable. A steering motor that stops answering can cause that for
-about half a second in simulation, and B does not stop it. Menu during an auto ends the auto.
+If a wheel keeps turning after the sticks are released, disable. Menu during an auto ends the auto.
 
 Autos are picked in the dashboard under `Auto Choices`. The 2026 dashboards can't pick one any more: use an Elastic
 2027 beta. That it shows the choice was not tried. Before enabling, `/Auto Choices/selected/value` must be the auto you
