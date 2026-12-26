@@ -1,9 +1,18 @@
 # Testy first SystemCore day: printable checklist
 
+> **This is the WPILib beta branch.** For versions, firmware and images, [beta-switch.md](beta-switch.md) is
+> right. Lines here that name firmware 26.70 are for the current versions (`main`).
+
 Print this and keep it at the robot. It is the short form of issue #28 and of phases 0 to 3 of the
 [first-day test plan](first-day-test-plan.md), which has the full steps and pass criteria. Read the
 Lib's [SystemCore notes](https://github.com/MRT3216/MRT3216-Lib/blob/main/docs/systemcore-notes.md)
 before you start. Agents never deploy: people deploy at the robot.
+
+**Printed before December 26, 2026? Throw it away and print this one:** the firmware rule changed.
+Updating CTRE firmware to 26.70 (section 4) is the only update allowed. No SystemCore image or WPILib
+update. This sheet is for Testy's current versions (WPILib 2027 alpha 7). If Daniel switches Testy to
+the 2027 beta, follow `docs/beta-switch.md` on branch `claude/project-thread-jrnd0r` for versions and
+updates instead.
 
 Date: ______________ Git SHA deployed: ______________ Laptop driver: ______________ Writer: ______________
 
@@ -65,7 +74,12 @@ disable, restart the code and wait 10 seconds again.
 ## 4. CAN devices (Phoenix Tuner X, `Drivetrain` CANivore)
 
 - [ ] 13 devices: 8 TalonFX, 4 CANcoder, 1 Pigeon 2.
-- [ ] Firmware on all 13: ________ (needs 27.0.x; see [beta-switch.md](beta-switch.md))
+- [ ] **Which steps?** On the WPILib beta, follow [beta-switch.md](beta-switch.md) (firmware 27.0.x) and skip the
+  next three lines. They are for the current versions (`main`).
+- [ ] Firmware on all 13: ________ and on the CANivore: ________ (needs 26.70; if so, change nothing)
+- [ ] Tuesday, Dec 29 only: any that are older may be updated to 26.70 in Tuner X, robot disabled. Pick
+  26.70 by hand, **never 27**. Don't cut the power. New versions: ________
+- [ ] Any newer than 26.70, or an update fails: stop and tell Daniel.
 - [ ] Blink confirms each corner (fix wrong IDs in Tuner X, not in code):
 
 | Corner | Log key | Drive | Steer | CANcoder | ✓ |
