@@ -48,6 +48,12 @@ public final class VisionConstants {
     public static final double OFFICIAL_LENGTH_METERS = 16.541;
     public static final double OFFICIAL_WIDTH_METERS = 8.069;
 
+    /**
+     * The code of {@link #OFFICIAL_LAYOUT_FILE}, as the build shows it while this is wrong. If the file
+     * is edited or swapped later, it no longer matches and the file is refused. Blank when no file is set.
+     */
+    public static final String OFFICIAL_LAYOUT_FINGERPRINT = "";
+
     /** The official layout: {@link #OFFICIAL_LAYOUT_FILE} if set, else {@link #FIELD_TYPE}. */
     public static final OfficialField OFFICIAL =
             OfficialField.load(
@@ -56,7 +62,8 @@ public final class VisionConstants {
                     FIELD_TYPE,
                     OFFICIAL_TAG_COUNT,
                     OFFICIAL_LENGTH_METERS,
-                    OFFICIAL_WIDTH_METERS);
+                    OFFICIAL_WIDTH_METERS,
+                    OFFICIAL_LAYOUT_FINGERPRINT);
 
     /** The official field, measured from its center, with +X toward the blue wall. */
     public static final Field FIELD = OFFICIAL.field();

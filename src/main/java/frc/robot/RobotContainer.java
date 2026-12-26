@@ -3,7 +3,6 @@
 
 package frc.robot;
 
-import bline.commands.FollowPath;
 import frc.robot.auto.TestAutos;
 import frc.robot.constants.DriveConstants;
 import frc.robot.constants.TeleopTuning;
@@ -15,6 +14,7 @@ import java.util.List;
 import java.util.Optional;
 import org.littletonrobotics.junction.Logger;
 import org.mrt3216.lib.auto.AutoSetup;
+import org.mrt3216.lib.auto.BLineFollower;
 import org.mrt3216.lib.auto.DriveToPose;
 import org.mrt3216.lib.drive.DriveCommands;
 import org.mrt3216.lib.drive.DriveFactory;
@@ -79,7 +79,7 @@ public class RobotContainer implements RobotBody {
     private final LoggedTunableNumber checkRobotDeg =
             new LoggedTunableNumber("TransformCheck/RobotDeg", 0.0);
     private final Selectable<Command> autoChooser = new Selectable<>();
-    private final FollowPath.Builder paths;
+    private final BLineFollower paths;
 
     /**
      * Sim only: fraction of wheel travel lost to slip, so odometry drifts from where the simulated
@@ -265,7 +265,8 @@ public class RobotContainer implements RobotBody {
         // logged under Vision/TransformCheck.
         driver.view()
                 .onTrue(
-                        vision.run(
+                        // Requires nothing, so it works while disabled, when the robot stands still.
+                        Command.noRequirements(
                                         co ->
                                                 co.await(
                                                         vision.transformCheckCommand(
@@ -353,7 +354,7 @@ public class RobotContainer implements RobotBody {
     }
 
     /** Builds path-following commands from BLine path files. */
-    public FollowPath.Builder getPaths() {
+    public BLineFollower getPaths() {
         return paths;
     }
 

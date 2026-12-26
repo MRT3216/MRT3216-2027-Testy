@@ -233,6 +233,22 @@ class RobotSimTest {
         loops(container, 2);
     }
 
+    /** The robot has to stand still for it, so View must work without enabling. */
+    private void checkCameraMountCheckWhileDisabled(RobotContainer container)
+            throws InterruptedException {
+        XboxControllerSim driver = new XboxControllerSim(0);
+        driver.setViewButton(true);
+        driver.notifyNewData();
+        loops(container, 3);
+        assertTrue(
+                Scheduler.getDefault().getRunningCommands().stream()
+                        .anyMatch(command -> command.name().equals("Camera Mount Check")),
+                "View starts the camera mount check on a disabled robot");
+        driver.setViewButton(false);
+        driver.notifyNewData();
+        loops(container, 2);
+    }
+
     private static void setMode(RobotMode mode, boolean enabled) {
         DriverStationSim.setRobotMode(mode);
         DriverStationSim.setEnabled(enabled);
@@ -407,6 +423,7 @@ class RobotSimTest {
             for (int i = 0; i < DISABLED_LOOPS; i++) {
                 loop(container);
             }
+            checkCameraMountCheckWhileDisabled(container);
             checkXButtonNeedsVision(container);
             for (AllianceStationID station : List.of(AllianceStationID.RED_1, AllianceStationID.BLUE_1)) {
                 setAlliance(station);

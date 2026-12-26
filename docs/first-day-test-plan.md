@@ -28,6 +28,15 @@ everyone knows where the AdvantageScope keys are. It fits one build-season week 
 - **Safety.** Robot on blocks for phases 1 to 3. One person holds the disable (Enter on the Driver
   Station, or the space bar for e-stop) whenever the robot is enabled. Clear the area before
   enabling on the floor.
+- **Wait 10 seconds after the robot code starts before you enable.** Do this after every deploy and
+  every restart.
+- **If a motor keeps going when it should have stopped, disable at once.** Then restart the robot
+  code, wait 10 seconds and only then enable. Enabling again without a restart can start the motor
+  again. The cause is a fault in the motor maker's software (Phoenix 26.70.0-alpha-2), seen only in
+  simulation so far. The restart should clear it, but that has not been tested.
+- **Keep the Orange Pis unplugged** until someone has confirmed that their PhotonVision version
+  matches the code (`dev-v2027.0.0-alpha-2-88-g14cc2298`). A mismatch can crash the robot code, in
+  any phase.
 - **Logs.** The code writes a `.wpilog` on the robot and publishes live data over NetworkTables.
   Open AdvantageScope, connect to the robot for live data, and download the log after each phase.
   Name the saved log after the phase (for example `phase4-wheel-radius.wpilog`).
@@ -87,8 +96,9 @@ committed. Write the robot mass and the git SHA in the results log.
 Goal: code deploys, runs without crashing, and logs. Robot stays on blocks and disabled for this
 whole phase.
 
-1. Update Systemcore to the image that matches WPILib 2027 alpha 7, and set team number 3216 in
-   its web page. Write the image version in the results log.
+1. Open Systemcore's web page and write its image version in the results log. The code needs
+   image 14. If it shows any other version, don't update it: stop and tell Daniel. If it is 14, set
+   team number 3216 on the same page.
 2. Clone with `git clone --recurse-submodules https://github.com/MRT3216/MRT3216-2027-Testy.git`.
    In a new worktree, or if `lib/` is empty, run `git submodule update --init --recursive`
    from the Testy repo root.
@@ -126,8 +136,9 @@ corner. Robot disabled, on blocks.
 
 1. Open Phoenix Tuner X, connect to the robot, and pick the `Drivetrain` CANivore. You should see
    13 devices: 8 TalonFX, 4 CANcoder, 1 Pigeon 2.
-2. Update every device to the Phoenix 6 firmware that matches Phoenix 26.70 alpha. All devices on
-   one firmware version.
+2. Write the firmware version of every device in the results log. The code needs 26.70.x on all 13.
+   If any device shows another version, don't update it, even if Tuner X offers to: stop and tell
+   Daniel.
 3. For each module, use Tuner X's Blink on the drive motor, steer motor and CANcoder. Confirm the
    blinking device is in the corner the table says:
 
@@ -491,6 +502,7 @@ Fill one row per measurement. Commit the final values with the same date.
 |  | 0 | Moment of inertia estimate (kg·m²) |  |  |  |
 |  | 1 | Systemcore image version |  |  |  |
 |  | 1 | Average loop time (ms) |  |  |  |
+|  | 2 | Device firmware versions (need 26.70.x) |  |  |  |
 |  | 2 | CANivore bus utilization (%) |  |  |  |
 |  | 3 | Encoder offsets FL / FR / BL / BR (rotations) |  |  |  |
 |  | 4a | Drive kS / kV (3-run average) |  |  |  |

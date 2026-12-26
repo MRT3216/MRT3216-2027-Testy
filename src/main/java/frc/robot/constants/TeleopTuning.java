@@ -9,12 +9,16 @@ import org.mrt3216.lib.auto.DriveToPose;
 public final class TeleopTuning {
     private TeleopTuning() {}
 
-    private static final double TURN_RATE_FRACTION = 0.50;
+    /**
+     * Full-stick teleop turn rate as a fraction of Lib's normal turn rate. Change this to make the
+     * robot turn slower or faster: above 0, and at most 1 (Lib's normal rate).
+     */
+    public static final double TURN_RATE_FRACTION = 0.50;
 
     /**
-     * Compresses the rotation stick above its deadband so Lib requests half the original turn rate.
-     * Lib applies the deadband and then squares the result, so scale the distance from the deadband
-     * by the square root to keep the same response curve and deadband.
+     * Compresses the rotation stick above its deadband so Lib requests {@link #TURN_RATE_FRACTION}
+     * of its normal turn rate. Lib applies the deadband and then squares the result, so scale the
+     * distance from the deadband by the square root to keep the same response curve and deadband.
      */
     public static double scaleTurnStick(double stick, double deadband) {
         double magnitude = Math.abs(stick);

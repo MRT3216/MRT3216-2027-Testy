@@ -15,22 +15,28 @@ Our WPILib (2027.1-1.0-beta) ends at the 2026 field, so the 2027 field comes fro
 1. Download the 2027 layout JSON from WPILib
    ([allwpilib, `fields/src/main/native/resources/org/wpilib/fields/frc`](https://github.com/wpilibsuite/allwpilib/tree/main/fields/src/main/native/resources/org/wpilib/fields/frc)).
    If there are two, take the one the event uses (welded or AndyMark).
-2. Copy it here as `official-2027-welded.json` (or `-andymark`). Don't convert it: this code uses
+2. Copy it here as `official-2027-welded.json` (or `-andymark`). Don't convert or edit it: this code uses
    WPILib's coordinates, measured from the center of the field with +X toward the blue drivers. A file
    measured from the blue corner, as WPILib's were up to 2027 alpha 8, is refused.
 3. In `VisionConstants`, set `OFFICIAL_LAYOUT_FILE` to the new file name, and type
    `OFFICIAL_TAG_COUNT`, `OFFICIAL_LENGTH_METERS` and `OFFICIAL_WIDTH_METERS` from the game manual or
    field drawings, not from the file. The size must match within 1 cm.
-4. Run `./gradlew build`. `OfficialFieldTest` checks the tag count, field size and origin.
-5. Look up one tag on the blue wall in the field drawings. In the file its `x` should be close to half
-   the field length, and it should face away from the blue drivers (yaw 180 degrees). No test can check this against the drawings.
-6. Upload the same file to every PhotonVision coprocessor: the coprocessor works out multi-tag positions itself, in whatever coordinates its file uses. Then
+4. Run `./gradlew build`. It fails and shows the file's **fingerprint**, a short code for the field size and
+   every tag's position. Set `OFFICIAL_LAYOUT_FINGERPRINT` to it and build again. `OfficialFieldTest`
+   checks the tag count, field size, origin and fingerprint.
+5. Have a second person check it, because no test knows where the tags really are:
+   - Download WPILib's file again, and see that the fingerprint is the same.
+   - Look up one tag on the blue wall in the field drawings. In the file its `x` should be close to half
+     the field length, and it should face away from the blue drivers (yaw 180 degrees). Then check two
+     tags in other places, by ID.
+6. Upload the same file to every PhotonVision coprocessor: the coprocessor works out multi-tag positions
+   itself, in whatever coordinates its file uses. Then
    check its AprilTag Field Layout card. The Limelight needs the matching `.fmap`.
 7. Check whether the new field is rotated or mirrored between alliances. `RobotContainer` sets
    `ROTATIONAL`, and BLine has its own setting (see `AllianceFlipUtil` in the lib).
 
 If the file is missing, broken, not named `official-*.json`, or has the wrong tag count, size,
-origin or tag positions, the code falls back to the built-in 2026 field and keeps vision and
+origin or fingerprint, the code falls back to the built-in 2026 field and keeps vision and
 drive-to-tag off, on or off the field, with a high alert that says what is wrong. Driving still works.
 
 ## Practice tag maps

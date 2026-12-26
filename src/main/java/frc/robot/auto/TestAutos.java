@@ -5,9 +5,9 @@ package frc.robot.auto;
 
 import static org.wpilib.units.Units.Seconds;
 
-import bline.commands.FollowPath;
 import bline.path.Path;
 import org.littletonrobotics.junction.Logger;
+import org.mrt3216.lib.auto.BLineFollower;
 import org.mrt3216.lib.auto.BLinePaths;
 import org.mrt3216.lib.drive.SwerveDrive;
 import org.mrt3216.lib.util.AllianceFlipUtil;
@@ -51,7 +51,7 @@ public final class TestAutos {
      * start on the floor with tape and measure how far the real robot ends from it: the two
      * numbers together separate "the controller did not get there" from "odometry is wrong".
      */
-    public static Command sCurveAndBack(SwerveDrive drive, FollowPath.Builder paths) {
+    public static Command sCurveAndBack(SwerveDrive drive, BLineFollower paths) {
         Path out = BLinePaths.load("S Curve");
         Path back = BLinePaths.load("S Curve Return");
         return drive.run(

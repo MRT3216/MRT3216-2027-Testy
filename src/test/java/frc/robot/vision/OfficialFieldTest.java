@@ -12,7 +12,9 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -68,7 +70,11 @@ class OfficialFieldTest {
     }
 
     private OfficialField load(String name) {
-        return OfficialField.load(name, () -> deploy, BUILT_IN, TAGS, LENGTH, WIDTH);
+        return load(name, OfficialField.fingerprint(WELDED));
+    }
+
+    private OfficialField load(String name, String fingerprint) {
+        return OfficialField.load(name, () -> deploy, BUILT_IN, TAGS, LENGTH, WIDTH, fingerprint);
     }
 
     private void assertRefused(String name, String reason) {
@@ -111,7 +117,8 @@ class OfficialFieldTest {
                         BUILT_IN,
                         TAGS,
                         LENGTH,
-                        WIDTH);
+                        WIDTH,
+                        "");
         assertEquals(WELDED, official.field());
         assertEquals(WELDED.getName(), official.name());
         assertTrue(official.loadError().isEmpty());
@@ -119,12 +126,18 @@ class OfficialFieldTest {
 
     @Test
     void officialFileIsTrustedOnARealField() throws IOException {
-        save("official-test.json", WELDED);
-        OfficialField official = load("official-test.json");
+        // Tag 1 a little higher than in the built-in field, so the two can't be mixed up.
+        List<FieldTag> tags = new ArrayList<>(WELDED.getTags());
+        tags.replaceAll(tag -> tag.getID() == 1 ? new FieldTag(1, raised(tag.getPose())) : tag);
+        Field expected = field(tags);
+        save("official-test.json", expected);
+        OfficialField official =
+                load("official-test.json", OfficialField.fingerprint(expected));
         assertEquals("", official.loadError().orElse(""));
         assertEquals("official-test.json", official.name());
-        assertEquals(WELDED.getTags(), official.field().getTags());
+        assertEquals(tags, official.field().getTags());
         TagMap map = TagMap.load("", DEPLOY, official);
+        assertEquals(official.field(), map.field(), "vision gets the layout from the file");
         assertEquals("official-test.json", map.name());
         assertFalse(map.practice());
         assertFalse(map.fusionBlocked(true));
@@ -133,6 +146,90 @@ class OfficialFieldTest {
         assertTrue(practice.practice());
         assertFalse(practice.fusionBlocked(false));
         assertTrue(practice.fusionBlocked(true));
+    }
+
+    private static Pose3d raised(Pose3d pose) {
+        return new Pose3d(pose.getX(), pose.getY(), pose.getZ() + 0.1, pose.getRotation());
+    }
+
+    /** Two swapped IDs pass every other check, and would put the robot in the wrong place. */
+    @Test
+    void aFileThatIsNotTheReviewedOneIsRefused() throws IOException {
+        List<FieldTag> swapped = new ArrayList<>(WELDED.getTags());
+        swapped.replaceAll(
+                tag ->
+                        switch (tag.getID()) {
+                            case 1 -> new FieldTag(2, tag.getPose());
+                            case 2 -> new FieldTag(1, tag.getPose());
+                            default -> tag;
+                        });
+        save("official-swapped.json", field(swapped));
+        assertRefused("official-swapped.json", "its fingerprint is");
+
+        List<FieldTag> moved = new ArrayList<>(WELDED.getTags());
+        moved.replaceAll(tag -> tag.getID() == 1 ? new FieldTag(1, raised(tag.getPose())) : tag);
+        save("official-moved.json", field(moved));
+        assertRefused("official-moved.json", "its fingerprint is");
+
+        // Forgetting to set the fingerprint also keeps vision off.
+        save("official-unset.json", WELDED);
+        String error = load("official-unset.json", "").loadError().orElse("no error");
+        assertTrue(error.contains(OfficialField.fingerprint(WELDED)), error);
+    }
+
+    @Test
+    void theFingerprintIgnoresTagOrder() {
+        List<FieldTag> reversed = new ArrayList<>(WELDED.getTags());
+        Collections.reverse(reversed);
+        assertEquals(OfficialField.fingerprint(WELDED), OfficialField.fingerprint(field(reversed)));
+    }
+
+    /** A file does not keep the sign of a zero, so it must not count. */
+    @Test
+    void theFingerprintIgnoresTheSignOfZero() {
+        Field plus = field(List.of(new FieldTag(1, new Pose3d(0.0, 1, 1, Rotation3d.ZERO))));
+        Field minus = field(List.of(new FieldTag(1, new Pose3d(-0.0, 1, 1, Rotation3d.ZERO))));
+        assertEquals(OfficialField.fingerprint(plus), OfficialField.fingerprint(minus));
+    }
+
+    @Test
+    void theFingerprintCoversTheFieldSizeAndEveryPartOfATag() {
+        List<Field> fields =
+                List.of(
+                        oneTag(LENGTH, WIDTH, 1, 1, 2, 1, 0),
+                        oneTag(LENGTH + 0.001, WIDTH, 1, 1, 2, 1, 0),
+                        oneTag(LENGTH, WIDTH + 0.001, 1, 1, 2, 1, 0),
+                        oneTag(LENGTH, WIDTH, 2, 1, 2, 1, 0),
+                        oneTag(LENGTH, WIDTH, 1, 1.001, 2, 1, 0),
+                        oneTag(LENGTH, WIDTH, 1, 1, 2.001, 1, 0),
+                        oneTag(LENGTH, WIDTH, 1, 1, 2, 1.001, 0),
+                        oneTag(LENGTH, WIDTH, 1, 1, 2, 1, 0.01));
+        long different = fields.stream().map(OfficialField::fingerprint).distinct().count();
+        assertEquals(fields.size(), different);
+    }
+
+    private static Field oneTag(
+            double length, double width, int id, double x, double y, double z, double yaw) {
+        Pose3d pose = new Pose3d(x, y, z, new Rotation3d(0, 0, yaw));
+        return new Field(
+                "Test", "2027", "Test", null, length, width, "frc", List.of(new FieldTag(id, pose)));
+    }
+
+    /** Some computers write 1,5 for 1.5. The fingerprint and the messages must not change. */
+    @Test
+    void aDecimalCommaComputerGivesTheSameResults() throws IOException {
+        String expected = OfficialField.fingerprint(WELDED);
+        Locale before = Locale.getDefault();
+        try {
+            Locale.setDefault(Locale.GERMANY);
+            assertEquals(expected, OfficialField.fingerprint(WELDED));
+            save("official-andymark.json", Field.loadField(Fields.FRC_2026_REBUILT_ANDY_MARK));
+            assertRefused("official-andymark.json", "expected 16.541 x 8.069 m");
+            saveWithTag1("official-low.json", "-0.889", quaternionJson(0, 0, 0, 1));
+            assertRefused("official-low.json", "tag 1 is at a height of -0.889 m");
+        } finally {
+            Locale.setDefault(before);
+        }
     }
 
     @Test
