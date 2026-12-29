@@ -36,6 +36,7 @@ import org.wpilib.command2.SubsystemBase;
 import org.wpilib.command2.button.CommandXboxController;
 import org.wpilib.command2.sysid.SysIdRoutine;
 import org.wpilib.driverstation.DriverStationErrors;
+import org.wpilib.driverstation.MatchState;
 import org.wpilib.driverstation.RobotState;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
@@ -69,6 +70,7 @@ public class RobotContainer implements RobotBody {
                     Alert.Level.HIGH);
 
     private final CommandXboxController driver = new CommandXboxController(0);
+    private final StartHeading startHeading = new StartHeading();
 
     // Inputs for the camera mount check (see configureBindings)
     private final LoggedTunableNumber checkCamera = new LoggedTunableNumber("TransformCheck/Camera", 0);
@@ -322,6 +324,12 @@ public class RobotContainer implements RobotBody {
     /** Called every loop from Lib's {@code MrtRobot.robotPeriodic()}, after the scheduler. */
     @Override
     public void periodic() {
+        if (startHeading.mustSet(RobotState.isEnabled(), MatchState.getAlliance())) {
+            // The same as the Menu button. Before checkForReset below, which has to see this reset.
+            drive.setPose(
+                    new Pose2d(
+                            drive.getPose().getTranslation(), AllianceFlipUtil.apply(Rotation2d.ZERO)));
+        }
         boolean blocked = tagMapInterlock.blocked();
         visionBlockedAlert.set(blocked);
         Logger.recordOutput("Vision/TagMap/Name", tagMap.name());

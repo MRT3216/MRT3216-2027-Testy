@@ -35,6 +35,10 @@ The full submodule cheat sheet (pulling, updating the lib, changing lib code) is
 
 ## Controls (driver, port 0)
 
+Until the robot is first enabled, it takes its front to face away from our drivers when the Driver Station
+first shows red, or changes alliance. If it stands another way, or the alliance changed after it was
+enabled, point its front away from the drivers and press Start.
+
 | Input | Action |
 |---|---|
 | Left stick | Drive (field relative) |
