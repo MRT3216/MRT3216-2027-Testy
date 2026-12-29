@@ -20,8 +20,11 @@ import org.wpilib.driverstation.Alliance;
  *
  * <p>If the robot is enabled before the alliance is known, the heading was a guess for blue. When red
  * arrives, the heading of that moment is turned 180 degrees, because the robot may have turned since.
- * Field-relative drive flips for red at the same time, so the robot keeps going the same way. An auto
- * that set the heading, or a camera that confirmed it, is trusted instead.
+ * Field-relative drive flips for red at the same time, so the robot keeps going the same way. A
+ * heading that a camera confirmed is trusted instead.
+ *
+ * <p>An auto that starts before the alliance is known sets its start for blue, so its heading is the
+ * same guess. The caller does not ask while an auto runs, so the turn comes when the auto has ended.
  */
 final class StartHeading {
     /** What to do with the heading now. */
@@ -40,11 +43,12 @@ final class StartHeading {
     private boolean wasEnabled = false;
 
     /**
-     * Call every loop, before anything drives: in the first enabled loop the heading can still change.
+     * Call before an auto starts, and every loop except while an auto runs, before anything drives: in
+     * the first enabled loop the heading can still change.
      *
      * @param enabled read this before the alliance, so an enable is never paired with an older alliance
      * @param alliance empty while the Driver Station has not said it
-     * @param trusted an auto has set the heading, or a camera has confirmed it
+     * @param trusted a camera has confirmed the heading
      */
     Change update(boolean enabled, Optional<Alliance> alliance, boolean trusted) {
         boolean locked = wasEnabled && known;

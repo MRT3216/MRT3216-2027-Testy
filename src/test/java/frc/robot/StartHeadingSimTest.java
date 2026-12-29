@@ -68,6 +68,7 @@ class StartHeadingSimTest {
                 "red arrives while driving",
                 "red arrives after an enable",
                 "red arrives after an auto set the heading",
+                "red arrives during a blue-start auto, then teleop",
                 "red arrives after a camera confirmed the heading",
                 "red arrives while A is held"
             })
@@ -221,6 +222,9 @@ class StartHeadingSimTest {
                 case "red arrives after an enable" -> {
                     // An auto that sets no heading, then disabled before the alliance arrives.
                     DriverStationSim.setRobotMode(RobotMode.AUTONOMOUS);
+                    DriverStationSim.setEnabled(true);
+                    DriverStationSim.notifyNewData();
+                    container.getAutonomousCommand(); // as MrtRobot.autonomousInit() does
                     enabledOn(AllianceStationID.UNKNOWN);
                     disabledOn(AllianceStationID.UNKNOWN);
                     DriverStationSim.setRobotMode(RobotMode.TELEOPERATED);
@@ -240,6 +244,24 @@ class StartHeadingSimTest {
                     enabledOn(AllianceStationID.RED_1);
                     assertTurned(Rotation2d.CCW_90DEG, 0.0);
                     assertEquals(OFF_THE_FIELD.getX(), drive.getPose().getX(), 0.01, "the auto's start stays");
+                }
+                case "red arrives during a blue-start auto, then teleop" -> {
+                    SwerveDrive drive = container.getDrive();
+                    DriverStationSim.setRobotMode(RobotMode.AUTONOMOUS);
+                    DriverStationSim.setEnabled(true);
+                    DriverStationSim.notifyNewData();
+                    container.getAutonomousCommand();
+                    // The alliance is unknown, so the auto sets its start for blue: front away from them.
+                    CommandScheduler.getInstance()
+                            .schedule(
+                                    AutoBuilder.resetOdom(new Pose2d(OFF_THE_FIELD.getTranslation(), Rotation2d.ZERO)));
+                    loops(DISABLED_LOOPS);
+                    enabledOn(AllianceStationID.RED_1);
+                    assertTurned(Rotation2d.ZERO, 0.0); // not while the auto runs
+                    DriverStationSim.setRobotMode(RobotMode.TELEOPERATED);
+                    stickForwardDrivesTowardTheFront();
+                    assertTurned(Rotation2d.ZERO, 180.0);
+                    assertTrue(drive.getPose().getX() < 0.0, "test setup: still off the field");
                 }
                 case "red arrives after a camera confirmed the heading" -> {
                     // Menu takes the heading back from this reset, so only a camera can vouch for it.

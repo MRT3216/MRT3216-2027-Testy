@@ -72,10 +72,6 @@ public class RobotContainer implements RobotBody {
 
     private final CommandXboxController driver = new CommandXboxController(0);
     private final StartHeading startHeading = new StartHeading();
-    /** The last pose this class set (at first the drive's own start), to tell an auto's reset from it. */
-    private Pose2d lastPoseSetHere = Pose2d.ZERO;
-
-    private boolean headingSetByAuto = false;
     private final Command holdHeading;
 
     // Inputs for the camera mount check (see configureBindings)
@@ -122,7 +118,11 @@ public class RobotContainer implements RobotBody {
         new SubsystemBase("PoseResetCheck") {
             @Override
             public void periodic() {
-                updateStartHeading(); // before any button or drive command runs in this loop
+                // Before any button or drive command runs in this loop. Never during an auto: it drives
+                // on the heading it set itself. getAutonomousCommand() does it before the auto starts.
+                if (!RobotState.isAutonomousEnabled()) {
+                    updateStartHeading();
+                }
                 visionConfirmation.checkForReset(Timer.getTimestamp());
             }
         };
@@ -300,15 +300,11 @@ public class RobotContainer implements RobotBody {
     private void updateStartHeading() {
         double now = Timer.getTimestamp();
         visionConfirmation.checkForReset(now); // a reset takes back what a camera confirmed
-        // Empty history: the pose was reset since the last odometry update. Only autos do that elsewhere.
-        if (drive.headingAt(now).isEmpty() && !drive.getPose().equals(lastPoseSetHere)) {
-            headingSetByAuto = true;
-        }
         boolean confirmed = !Double.isNaN(visionConfirmation.ageSecs(now)); // at any age: the gyro holds it
 
         boolean enabled = RobotState.isEnabled(); // before the alliance, see StartHeading.update
         Optional<Alliance> alliance = MatchState.getAlliance();
-        switch (startHeading.update(enabled, alliance, headingSetByAuto || confirmed)) {
+        switch (startHeading.update(enabled, alliance, confirmed)) {
             case FACE_AWAY -> faceAwayFromDrivers(alliance);
             case TURN_AROUND -> {
                 setHeading(drive.getRotation().plus(Rotation2d.PI));
@@ -329,9 +325,7 @@ public class RobotContainer implements RobotBody {
 
     /** Sets the heading; X and Y stay. */
     private void setHeading(Rotation2d heading) {
-        lastPoseSetHere = new Pose2d(drive.getPose().getTranslation(), heading);
-        headingSetByAuto = false;
-        drive.setPose(lastPoseSetHere);
+        drive.setPose(new Pose2d(drive.getPose().getTranslation(), heading));
     }
 
     /**
