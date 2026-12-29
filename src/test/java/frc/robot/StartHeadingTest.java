@@ -3,8 +3,10 @@
 
 package frc.robot;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static frc.robot.StartHeading.Change.FACE_AWAY;
+import static frc.robot.StartHeading.Change.NONE;
+import static frc.robot.StartHeading.Change.TURN_AROUND;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -19,53 +21,76 @@ class StartHeadingTest {
 
     @Test
     void setsItOnceForRed() {
-        assertFalse(startHeading.mustSet(false, UNKNOWN));
-        assertTrue(startHeading.mustSet(false, RED));
-        assertFalse(startHeading.mustSet(false, RED), "later turns by hand must count");
+        assertEquals(NONE, startHeading.update(false, UNKNOWN, false));
+        assertEquals(FACE_AWAY, startHeading.update(false, RED, false));
+        assertEquals(NONE, startHeading.update(false, RED, false), "later turns by hand must count");
     }
 
     @Test
     void leavesTheStartingHeadingOnBlue() {
-        assertFalse(startHeading.mustSet(false, UNKNOWN));
-        assertFalse(startHeading.mustSet(false, BLUE));
+        assertEquals(NONE, startHeading.update(false, UNKNOWN, false));
+        assertEquals(NONE, startHeading.update(false, BLUE, false));
     }
 
     @Test
     void setsItAgainWhenTheAllianceChanges() {
-        assertFalse(startHeading.mustSet(false, BLUE));
-        assertTrue(startHeading.mustSet(false, RED));
-        assertTrue(startHeading.mustSet(false, BLUE));
+        assertEquals(NONE, startHeading.update(false, BLUE, false));
+        assertEquals(FACE_AWAY, startHeading.update(false, RED, false));
+        assertEquals(FACE_AWAY, startHeading.update(false, BLUE, false));
     }
 
     @Test
     void aLostDriverStationIsNotAChange() {
-        assertTrue(startHeading.mustSet(false, RED));
-        assertFalse(startHeading.mustSet(false, UNKNOWN));
-        assertFalse(startHeading.mustSet(false, RED));
+        assertEquals(FACE_AWAY, startHeading.update(false, RED, false));
+        assertEquals(NONE, startHeading.update(false, UNKNOWN, false));
+        assertEquals(NONE, startHeading.update(false, RED, false));
     }
 
     @Test
     void theLoopThatFirstEnablesStillCounts() {
-        assertFalse(startHeading.mustSet(false, UNKNOWN));
-        assertTrue(startHeading.mustSet(true, RED));
-        assertFalse(startHeading.mustSet(true, BLUE));
+        assertEquals(NONE, startHeading.update(false, UNKNOWN, false));
+        assertEquals(TURN_AROUND, startHeading.update(true, RED, false));
+        assertEquals(NONE, startHeading.update(true, BLUE, false));
     }
 
     @Test
     void aResetByTheDriverWhileTheAllianceIsUnknownIsPutRight() {
-        assertTrue(startHeading.mustSet(false, RED));
+        assertEquals(FACE_AWAY, startHeading.update(false, RED, false));
         startHeading.setByDriver(UNKNOWN);
-        assertTrue(startHeading.mustSet(false, RED));
+        assertEquals(FACE_AWAY, startHeading.update(false, RED, false));
         startHeading.setByDriver(RED);
-        assertFalse(startHeading.mustSet(false, RED));
+        assertEquals(NONE, startHeading.update(false, RED, false));
     }
 
     @Test
-    void neverAfterTheFirstEnable() {
-        assertFalse(startHeading.mustSet(true, UNKNOWN));
-        assertFalse(startHeading.mustSet(true, RED));
-        assertFalse(startHeading.mustSet(false, RED));
-        assertFalse(startHeading.mustSet(false, BLUE));
-        assertFalse(startHeading.mustSet(false, RED));
+    void neverAfterAnEnableWithTheAllianceKnown() {
+        assertEquals(NONE, startHeading.update(false, BLUE, false));
+        assertEquals(NONE, startHeading.update(true, UNKNOWN, false));
+        assertEquals(NONE, startHeading.update(true, RED, false));
+        assertEquals(NONE, startHeading.update(false, RED, false));
+    }
+
+    @Test
+    void redThatArrivesAfterTheEnableTurnsTheHeadingOnce() {
+        assertEquals(NONE, startHeading.update(true, UNKNOWN, false));
+        assertEquals(NONE, startHeading.update(false, UNKNOWN, false));
+        assertEquals(TURN_AROUND, startHeading.update(false, RED, false), "also when disabled again");
+        assertEquals(NONE, startHeading.update(true, BLUE, false));
+        assertEquals(NONE, startHeading.update(true, RED, false));
+    }
+
+    @Test
+    void aTrustedHeadingIsNotTurned() {
+        assertEquals(NONE, startHeading.update(true, UNKNOWN, true));
+        assertEquals(NONE, startHeading.update(true, RED, true));
+        assertEquals(NONE, startHeading.update(true, RED, false), "decided once");
+    }
+
+    @Test
+    void aResetByTheDriverWhileEnabledAndUnknownIsPutRight() {
+        assertEquals(FACE_AWAY, startHeading.update(false, RED, false));
+        assertEquals(NONE, startHeading.update(true, UNKNOWN, false));
+        startHeading.setByDriver(UNKNOWN);
+        assertEquals(TURN_AROUND, startHeading.update(true, RED, false));
     }
 }

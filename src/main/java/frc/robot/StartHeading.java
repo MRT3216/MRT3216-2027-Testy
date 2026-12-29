@@ -7,44 +7,60 @@ import java.util.Optional;
 import org.wpilib.driverstation.Alliance;
 
 /**
- * Says when to set the heading to "front faces away from our drivers" before a match, so teleop
- * drives the right way on red without an auto or the Menu button before it.
+ * Says when to correct the heading for our alliance, so teleop drives the right way on red without an
+ * auto or the Menu button before it.
  *
  * <p>The robot starts at heading 0, which faces away from the blue drivers. On red that is 180
- * degrees off, and forward and back would be reversed. So the heading is set when the alliance turns
- * out to be red, and again if the alliance changes.
+ * degrees off, and forward and back would be reversed. So until the robot is first enabled, the
+ * heading is set to "front faces away from our drivers" when the alliance turns out to be red, and
+ * again if the alliance changes.
  *
- * <p>Only until the robot is first enabled. The loop that first enables it still counts, because a
- * robot that boots in a running match sees its alliance and the enable together. After that the
- * heading is one the robot has driven with, and a Driver Station that reconnects in a match can name
- * the wrong alliance for a moment.
+ * <p>Once the robot has been enabled and the alliance is known, the heading is left alone: a Driver
+ * Station that reconnects in a match can name the wrong alliance for a moment.
  *
- * <p>Known limit: on red, if the alliance only arrives after the first enabled loop, the heading stays
- * the one for blue, and forward and back are reversed until the driver presses Menu. That is on
- * purpose: turning the heading by itself while someone is driving could be worse.
+ * <p>If the robot is enabled before the alliance is known, the heading was a guess for blue. When red
+ * arrives, the heading of that moment is turned 180 degrees, because the robot may have turned since.
+ * Field-relative drive flips for red at the same time, so the robot keeps going the same way. An auto
+ * that set the heading, or a camera that confirmed it, is trusted instead.
  */
 final class StartHeading {
-    /** The alliance whose drivers the heading was last set for. */
+    /** What to do with the heading now. */
+    enum Change {
+        NONE,
+        /** Set it to "front faces away from our drivers". */
+        FACE_AWAY,
+        /** Turn the current heading 180 degrees. */
+        TURN_AROUND
+    }
+
+    /** The alliance whose drivers the heading was last set for; blue is a guess until it is known. */
     private Alliance setFor = Alliance.BLUE;
 
+    private boolean known = false;
     private boolean wasEnabled = false;
 
     /**
      * Call every loop, before anything drives: in the first enabled loop the heading can still change.
      *
+     * @param enabled read this before the alliance, so an enable is never paired with an older alliance
      * @param alliance empty while the Driver Station has not said it
-     * @return true when the heading must be set now, for this alliance
+     * @param trusted an auto has set the heading, or a camera has confirmed it
      */
-    boolean mustSet(boolean enabled, Optional<Alliance> alliance) {
-        if (wasEnabled) {
-            return false;
+    Change update(boolean enabled, Optional<Alliance> alliance, boolean trusted) {
+        boolean locked = wasEnabled && known;
+        wasEnabled |= enabled;
+        if (locked || alliance.isEmpty()) {
+            return Change.NONE;
         }
-        wasEnabled = enabled;
-        if (alliance.isEmpty() || alliance.get() == setFor) {
-            return false;
+        known = true;
+        if (alliance.get() == setFor) {
+            return Change.NONE;
         }
         setFor = alliance.get();
-        return true;
+        if (!wasEnabled) {
+            return Change.FACE_AWAY;
+        }
+        return trusted ? Change.NONE : Change.TURN_AROUND;
     }
 
     /**
@@ -55,5 +71,6 @@ final class StartHeading {
      */
     void setByDriver(Optional<Alliance> alliance) {
         setFor = alliance.orElse(Alliance.BLUE);
+        known = alliance.isPresent();
     }
 }

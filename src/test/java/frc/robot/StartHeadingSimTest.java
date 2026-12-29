@@ -6,6 +6,8 @@ package frc.robot;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.pathplanner.lib.auto.AutoBuilder;
+import frc.robot.constants.VisionConstants;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -17,12 +19,15 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mrt3216.lib.drive.SwerveDrive;
+import org.mrt3216.lib.util.GeometryUtil;
 import org.wpilib.command2.CommandScheduler;
+import org.wpilib.fields.FieldTag;
 import org.wpilib.hardware.hal.AllianceStationID;
 import org.wpilib.hardware.hal.HAL;
 import org.wpilib.hardware.hal.RobotMode;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.kinematics.ChassisVelocities;
 import org.wpilib.simulation.DriverStationSim;
 import org.wpilib.simulation.SimHooks;
 import org.wpilib.simulation.XboxControllerSim;
@@ -43,6 +48,8 @@ class StartHeadingSimTest {
     private static final int DISABLED_LOOPS = 5;
     private static final int DRIVE_LOOPS = 25;
     private static final double STICK = 0.6;
+    /** A pose no camera can confirm: vision poses off the field are rejected. */
+    private static final Pose2d OFF_THE_FIELD = new Pose2d(-5.0, 2.0, Rotation2d.CCW_90DEG);
     /** Slower than this is not driving. */
     private static final double DRIVING_METERS_PER_SEC = 0.5;
 
@@ -57,7 +64,12 @@ class StartHeadingSimTest {
                 "red known late",
                 "red first seen when teleop starts",
                 "red first seen when auto starts",
-                "Menu while red is lost"
+                "Menu while red is lost",
+                "red arrives while driving",
+                "red arrives after an enable",
+                "red arrives after an auto set the heading",
+                "red arrives after a camera confirmed the heading",
+                "red arrives while A is held"
             })
     void stickForwardDrivesAwayFromTheDrivers(String start, @TempDir Path directory)
             throws IOException, InterruptedException {
@@ -178,6 +190,86 @@ class StartHeadingSimTest {
                     disabledOn(AllianceStationID.RED_1);
                     stickForwardDrivesTowardTheFront();
                 }
+                case "red arrives while driving" -> {
+                    SwerveDrive drive = container.getDrive();
+                    // Menu's reset is a guess for blue too: it must not count as one by an auto.
+                    drive.setPose(OFF_THE_FIELD);
+                    driver.setMenuButton(true);
+                    driver.notifyNewData();
+                    enabledOn(AllianceStationID.UNKNOWN);
+                    driver.setMenuButton(false);
+                    driver.setRightX(-STICK); // turn away from the start, so only a turn of 180 fits
+                    driver.notifyNewData();
+                    loops(DISABLED_LOOPS);
+                    driver.setRightX(0.0);
+                    driver.setLeftY(-STICK);
+                    driver.notifyNewData();
+                    loops(DRIVE_LOOPS);
+                    Rotation2d before = drive.getRotation();
+                    assertTrue(before.getDegrees() > 5.0, "test setup: turned to " + before);
+                    ChassisVelocities going = drive.getChassisVelocities();
+                    DriverStationSim.setAllianceStationId(AllianceStationID.RED_1);
+                    DriverStationSim.notifyNewData();
+                    for (int i = 0; i < DRIVE_LOOPS; i++) {
+                        loops(1);
+                        ChassisVelocities now = drive.getChassisVelocities();
+                        assertEquals(going.vx, now.vx, 0.3, "keeps driving the same way");
+                        assertEquals(going.vy, now.vy, 0.3, "keeps driving the same way");
+                    }
+                    assertTurned(before, 180.0);
+                }
+                case "red arrives after an enable" -> {
+                    // An auto that sets no heading, then disabled before the alliance arrives.
+                    DriverStationSim.setRobotMode(RobotMode.AUTONOMOUS);
+                    enabledOn(AllianceStationID.UNKNOWN);
+                    disabledOn(AllianceStationID.UNKNOWN);
+                    DriverStationSim.setRobotMode(RobotMode.TELEOPERATED);
+                    disabledOn(AllianceStationID.RED_1);
+                    stickForwardDrivesTowardTheFront();
+                }
+                case "red arrives after an auto set the heading" -> {
+                    SwerveDrive drive = container.getDrive();
+                    DriverStationSim.setRobotMode(RobotMode.AUTONOMOUS);
+                    DriverStationSim.setEnabled(true);
+                    DriverStationSim.notifyNewData();
+                    container.getAutonomousCommand();
+                    // PathPlanner's own reset, as an auto's first step: before the first loop.
+                    CommandScheduler.getInstance()
+                            .schedule(AutoBuilder.resetOdom(OFF_THE_FIELD));
+                    loops(DISABLED_LOOPS);
+                    enabledOn(AllianceStationID.RED_1);
+                    assertTurned(Rotation2d.CCW_90DEG, 0.0);
+                    assertEquals(OFF_THE_FIELD.getX(), drive.getPose().getX(), 0.01, "the auto's start stays");
+                }
+                case "red arrives after a camera confirmed the heading" -> {
+                    // Menu takes the heading back from this reset, so only a camera can vouch for it.
+                    container.getDrive().setPose(spotSeeingATagAtHeadingZero());
+                    driver.setMenuButton(true);
+                    driver.notifyNewData();
+                    enabledOn(AllianceStationID.UNKNOWN);
+                    driver.setMenuButton(false);
+                    driver.notifyNewData();
+                    for (int i = 0; i < DRIVE_LOOPS; i++) {
+                        loops(1);
+                        sleepForTheCameras();
+                    }
+                    enabledOn(AllianceStationID.RED_1);
+                    assertTurned(Rotation2d.ZERO, 0.0);
+                }
+                case "red arrives while A is held" -> {
+                    SwerveDrive drive = container.getDrive();
+                    driver.setAButton(true);
+                    driver.notifyNewData();
+                    enabledOn(AllianceStationID.UNKNOWN);
+                    DriverStationSim.setAllianceStationId(AllianceStationID.RED_1);
+                    DriverStationSim.notifyNewData();
+                    for (int i = 0; i < DRIVE_LOOPS; i++) {
+                        loops(1);
+                        assertEquals(
+                                0.0, drive.getChassisVelocities().omega, 0.1, "the robot must not spin by itself");
+                    }
+                    assertTurned(Rotation2d.ZERO, 180.0);
+                }
                 default -> throw new IllegalArgumentException(start);
             }
         }
@@ -195,6 +287,39 @@ class StartHeadingSimTest {
             driver.setLeftY(0.0);
             driver.notifyNewData();
             loops(DRIVE_LOOPS);
+        }
+
+        private void assertTurned(Rotation2d before, double degrees) {
+            Rotation2d now = container.getDrive().getRotation();
+            double error = now.minus(before).minus(Rotation2d.fromDegrees(degrees)).getDegrees();
+            assertEquals(0.0, error, 3.0, "turned from " + before + " to " + now);
+        }
+
+        /** 2 m in front of a tag that a robot at heading 0 looks at. */
+        private static Pose2d spotSeeingATagAtHeadingZero() {
+            for (FieldTag tag : VisionConstants.FIELD.getTags()) {
+                Pose2d spot = GeometryUtil.poseInFrontOfTag(tag.getPose(), 2.0, 0.0);
+                if (Math.abs(spot.getRotation().getDegrees()) < 1.0 && spot.getX() > 0.0) {
+                    return spot;
+                }
+            }
+            throw new AssertionError("no tag faces heading 180");
+        }
+
+        /** Real time for the simulated cameras' background threads, as in RobotSimTest. */
+        private static void sleepForTheCameras() {
+            try {
+                Thread.sleep(5);
+            } catch (InterruptedException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+
+        private void enabledOn(AllianceStationID station) {
+            DriverStationSim.setEnabled(true);
+            DriverStationSim.setAllianceStationId(station);
+            DriverStationSim.notifyNewData();
+            loops(DISABLED_LOOPS);
         }
 
         private void disabledOn(AllianceStationID station) {
