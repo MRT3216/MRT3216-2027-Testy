@@ -87,6 +87,13 @@ class StartHeadingTest {
     }
 
     @Test
+    void aTrustedHeadingIsNotReplacedBeforeTheFirstEnable() {
+        assertEquals(NONE, startHeading.update(false, UNKNOWN, true));
+        assertEquals(NONE, startHeading.update(false, RED, true));
+        assertEquals(NONE, startHeading.update(true, RED, false), "decided once");
+    }
+
+    @Test
     void aResetByTheDriverWhileEnabledAndUnknownIsPutRight() {
         assertEquals(FACE_AWAY, startHeading.update(false, RED, false));
         assertEquals(NONE, startHeading.update(true, UNKNOWN, false));

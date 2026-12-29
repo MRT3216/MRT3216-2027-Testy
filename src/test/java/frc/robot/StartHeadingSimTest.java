@@ -70,6 +70,7 @@ class StartHeadingSimTest {
                 "red arrives after an auto set the heading",
                 "red arrives during a blue-start auto, then teleop",
                 "red arrives after a camera confirmed the heading",
+                "red arrives while disabled after a camera confirmed the heading",
                 "red arrives while A is held"
             })
     void stickForwardDrivesAwayFromTheDrivers(String start, @TempDir Path directory)
@@ -149,7 +150,7 @@ class StartHeadingSimTest {
                 }
                 case "red known late" -> {
                     SwerveDrive drive = container.getDrive();
-                    drive.setPose(new Pose2d(3.0, 2.0, Rotation2d.ZERO));
+                    drive.setPose(new Pose2d(-3.0, 2.0, Rotation2d.ZERO)); // off the field: no camera confirms it
                     driver.setMenuButton(true); // sets the heading for blue, the alliance is unknown
                     driver.notifyNewData();
                     disabledOn(AllianceStationID.UNKNOWN);
@@ -157,7 +158,7 @@ class StartHeadingSimTest {
                     driver.notifyNewData();
                     disabledOn(AllianceStationID.BLUE_1);
                     disabledOn(AllianceStationID.RED_2);
-                    assertEquals(3.0, drive.getPose().getX(), 0.01, "X stays");
+                    assertEquals(-3.0, drive.getPose().getX(), 0.01, "X stays");
                     assertEquals(2.0, drive.getPose().getY(), 0.01, "Y stays");
                     stickForwardDrivesTowardTheFront();
                 }
@@ -181,6 +182,7 @@ class StartHeadingSimTest {
                 }
                 case "Menu while red is lost" -> {
                     SwerveDrive drive = container.getDrive();
+                    drive.setPose(OFF_THE_FIELD);
                     disabledOn(AllianceStationID.RED_1);
                     driver.setMenuButton(true);
                     driver.notifyNewData();
@@ -276,6 +278,16 @@ class StartHeadingSimTest {
                         sleepForTheCameras();
                     }
                     enabledOn(AllianceStationID.RED_1);
+                    assertTurned(Rotation2d.ZERO, 0.0);
+                }
+                case "red arrives while disabled after a camera confirmed the heading" -> {
+                    // The robot really stands facing our drivers, or at an angle: the cameras know better.
+                    container.getDrive().setPose(spotSeeingATagAtHeadingZero());
+                    for (int i = 0; i < DRIVE_LOOPS; i++) {
+                        loops(1);
+                        sleepForTheCameras();
+                    }
+                    disabledOn(AllianceStationID.RED_1);
                     assertTurned(Rotation2d.ZERO, 0.0);
                 }
                 case "red arrives while A is held" -> {

@@ -20,8 +20,9 @@ import org.wpilib.driverstation.Alliance;
  *
  * <p>If the robot is enabled before the alliance is known, the heading was a guess for blue. When red
  * arrives, the heading of that moment is turned 180 degrees, because the robot may have turned since.
- * Field-relative drive flips for red at the same time, so the robot keeps going the same way. A
- * heading that a camera confirmed is trusted instead.
+ * Field-relative drive flips for red at the same time, so the robot keeps going the same way.
+ *
+ * <p>A heading that a camera confirmed is left alone in both cases: the robot really stands that way.
  *
  * <p>An auto that starts before the alliance is known sets its start for blue, so its heading is the
  * same guess. The caller does not ask while an auto runs, so the turn comes when the auto has ended.
@@ -61,10 +62,10 @@ final class StartHeading {
             return Change.NONE;
         }
         setFor = alliance.get();
-        if (!wasEnabled) {
-            return Change.FACE_AWAY;
+        if (trusted) {
+            return Change.NONE; // measured, so better than any guess
         }
-        return trusted ? Change.NONE : Change.TURN_AROUND;
+        return wasEnabled ? Change.TURN_AROUND : Change.FACE_AWAY;
     }
 
     /**
