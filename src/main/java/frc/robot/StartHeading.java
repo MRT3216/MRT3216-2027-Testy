@@ -18,6 +18,10 @@ import org.wpilib.driverstation.Alliance;
  * robot that boots in a running match sees its alliance and the enable together. After that the
  * heading is one the robot has driven with, and a Driver Station that reconnects in a match can name
  * the wrong alliance for a moment.
+ *
+ * <p>Known limit: on red, if the alliance only arrives after the first enabled loop, the heading stays
+ * the one for blue, and forward and back are reversed until the driver presses Menu. That is on
+ * purpose: turning the heading by itself while someone is driving could be worse.
  */
 final class StartHeading {
     /** The alliance whose drivers the heading was last set for. */
