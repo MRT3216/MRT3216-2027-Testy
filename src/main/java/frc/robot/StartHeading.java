@@ -14,8 +14,10 @@ import org.wpilib.driverstation.Alliance;
  * degrees off, and forward and back would be reversed. So the heading is set when the alliance turns
  * out to be red, and again if the alliance changes.
  *
- * <p>Only until the robot is first enabled. After that the heading is one the robot has driven with,
- * and a Driver Station that reconnects in a match can name the wrong alliance for a moment.
+ * <p>Only until the robot is first enabled. The loop that first enables it still counts, because a
+ * robot that boots in a running match sees its alliance and the enable together. After that the
+ * heading is one the robot has driven with, and a Driver Station that reconnects in a match can name
+ * the wrong alliance for a moment.
  */
 final class StartHeading {
     /** The alliance whose drivers the heading was last set for. */
@@ -24,17 +26,30 @@ final class StartHeading {
     private boolean wasEnabled = false;
 
     /**
-     * Call every loop.
+     * Call every loop, before anything drives: in the first enabled loop the heading can still change.
      *
      * @param alliance empty while the Driver Station has not said it
      * @return true when the heading must be set now, for this alliance
      */
     boolean mustSet(boolean enabled, Optional<Alliance> alliance) {
-        wasEnabled |= enabled;
-        if (wasEnabled || alliance.isEmpty() || alliance.get() == setFor) {
+        if (wasEnabled) {
+            return false;
+        }
+        wasEnabled = enabled;
+        if (alliance.isEmpty() || alliance.get() == setFor) {
             return false;
         }
         setFor = alliance.get();
         return true;
+    }
+
+    /**
+     * Call when the driver resets the heading (Menu), so a reset made while the alliance is unknown is
+     * put right when the alliance is known.
+     *
+     * @param alliance the alliance the heading was reset for; empty counts as blue, as in Lib
+     */
+    void setByDriver(Optional<Alliance> alliance) {
+        setFor = alliance.orElse(Alliance.BLUE);
     }
 }

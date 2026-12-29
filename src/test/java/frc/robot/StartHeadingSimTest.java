@@ -50,7 +50,15 @@ class StartHeadingSimTest {
     private static final String PASSED = "start heading check passed";
 
     @ParameterizedTest
-    @ValueSource(strings = {"red", "blue", "red known late"})
+    @ValueSource(
+            strings = {
+                "red",
+                "blue",
+                "red known late",
+                "red first seen when teleop starts",
+                "red first seen when auto starts",
+                "Menu while red is lost"
+            })
     void stickForwardDrivesAwayFromTheDrivers(String start, @TempDir Path directory)
             throws IOException, InterruptedException {
         List<String> command = new ArrayList<>();
@@ -138,6 +146,36 @@ class StartHeadingSimTest {
                     disabledOn(AllianceStationID.RED_2);
                     assertEquals(3.0, drive.getPose().getX(), 0.01, "X stays");
                     assertEquals(2.0, drive.getPose().getY(), 0.01, "Y stays");
+                    stickForwardDrivesTowardTheFront();
+                }
+                case "red first seen when teleop starts" -> {
+                    // As when the robot boots, or its code restarts, while the match is running.
+                    DriverStationSim.setAllianceStationId(AllianceStationID.RED_1);
+                    stickForwardDrivesTowardTheFront();
+                }
+                case "red first seen when auto starts" -> {
+                    SwerveDrive drive = container.getDrive();
+                    DriverStationSim.setRobotMode(RobotMode.AUTONOMOUS);
+                    DriverStationSim.setAllianceStationId(AllianceStationID.RED_1);
+                    DriverStationSim.setEnabled(true);
+                    DriverStationSim.notifyNewData();
+                    // MrtRobot.autonomousInit() asks for the auto, then starts it, all before the scheduler.
+                    container.getAutonomousCommand();
+                    assertEquals(-1.0, drive.getRotation().getCos(), 0.01, "set before the auto starts");
+                    drive.setPose(new Pose2d(3.0, 2.0, Rotation2d.CCW_90DEG)); // as an auto sets its start
+                    loops(DISABLED_LOOPS);
+                    assertEquals(1.0, drive.getRotation().getSin(), 0.01, "the auto's own start stays");
+                }
+                case "Menu while red is lost" -> {
+                    SwerveDrive drive = container.getDrive();
+                    disabledOn(AllianceStationID.RED_1);
+                    driver.setMenuButton(true);
+                    driver.notifyNewData();
+                    disabledOn(AllianceStationID.UNKNOWN);
+                    assertEquals(1.0, drive.getRotation().getCos(), 0.01, "Menu set the heading for blue");
+                    driver.setMenuButton(false);
+                    driver.notifyNewData();
+                    disabledOn(AllianceStationID.RED_1);
                     stickForwardDrivesTowardTheFront();
                 }
                 default -> throw new IllegalArgumentException(start);

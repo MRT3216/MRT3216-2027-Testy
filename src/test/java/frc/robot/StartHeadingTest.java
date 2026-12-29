@@ -45,7 +45,24 @@ class StartHeadingTest {
     }
 
     @Test
-    void neverWhileEnabledOrAfterwards() {
+    void theLoopThatFirstEnablesStillCounts() {
+        assertFalse(startHeading.mustSet(false, UNKNOWN));
+        assertTrue(startHeading.mustSet(true, RED));
+        assertFalse(startHeading.mustSet(true, BLUE));
+    }
+
+    @Test
+    void aResetByTheDriverWhileTheAllianceIsUnknownIsPutRight() {
+        assertTrue(startHeading.mustSet(false, RED));
+        startHeading.setByDriver(UNKNOWN);
+        assertTrue(startHeading.mustSet(false, RED));
+        startHeading.setByDriver(RED);
+        assertFalse(startHeading.mustSet(false, RED));
+    }
+
+    @Test
+    void neverAfterTheFirstEnable() {
+        assertFalse(startHeading.mustSet(true, UNKNOWN));
         assertFalse(startHeading.mustSet(true, RED));
         assertFalse(startHeading.mustSet(false, RED));
         assertFalse(startHeading.mustSet(false, BLUE));

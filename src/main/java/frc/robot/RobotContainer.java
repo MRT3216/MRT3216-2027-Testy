@@ -35,6 +35,7 @@ import org.wpilib.command2.Commands;
 import org.wpilib.command2.SubsystemBase;
 import org.wpilib.command2.button.CommandXboxController;
 import org.wpilib.command2.sysid.SysIdRoutine;
+import org.wpilib.driverstation.Alliance;
 import org.wpilib.driverstation.DriverStationErrors;
 import org.wpilib.driverstation.MatchState;
 import org.wpilib.driverstation.RobotState;
@@ -116,6 +117,7 @@ public class RobotContainer implements RobotBody {
         new SubsystemBase("PoseResetCheck") {
             @Override
             public void periodic() {
+                updateStartHeading(); // before any button or drive command runs in this loop
                 visionConfirmation.checkForReset(Timer.getTimestamp());
             }
         };
@@ -280,13 +282,32 @@ public class RobotContainer implements RobotBody {
         driver.menu()
                 .onTrue(
                         Commands.runOnce(
-                                        () ->
-                                                drive.setPose(
-                                                        new Pose2d(
-                                                                drive.getPose().getTranslation(),
-                                                                AllianceFlipUtil.apply(Rotation2d.ZERO))),
+                                        () -> {
+                                            Optional<Alliance> alliance = MatchState.getAlliance();
+                                            startHeading.setByDriver(alliance);
+                                            faceAwayFromDrivers(alliance);
+                                        },
                                         drive)
                                 .ignoringDisable(true));
+    }
+
+    /** Sets the heading for our alliance until the robot is first enabled (see {@link StartHeading}). */
+    private void updateStartHeading() {
+        Optional<Alliance> alliance = MatchState.getAlliance();
+        if (startHeading.mustSet(RobotState.isEnabled(), alliance)) {
+            faceAwayFromDrivers(alliance);
+        }
+    }
+
+    /**
+     * Sets the heading to "front faces away from our drivers"; X and Y stay. Takes the alliance
+     * because the real Driver Station can change it between two reads in the same loop.
+     */
+    private void faceAwayFromDrivers(Optional<Alliance> alliance) {
+        boolean red = alliance.orElse(Alliance.BLUE) == Alliance.RED;
+        drive.setPose(
+                new Pose2d(
+                        drive.getPose().getTranslation(), AllianceFlipUtil.apply(Rotation2d.ZERO, red)));
     }
 
     /**
@@ -324,12 +345,6 @@ public class RobotContainer implements RobotBody {
     /** Called every loop from Lib's {@code MrtRobot.robotPeriodic()}, after the scheduler. */
     @Override
     public void periodic() {
-        if (startHeading.mustSet(RobotState.isEnabled(), MatchState.getAlliance())) {
-            // The same as the Menu button. Before checkForReset below, which has to see this reset.
-            drive.setPose(
-                    new Pose2d(
-                            drive.getPose().getTranslation(), AllianceFlipUtil.apply(Rotation2d.ZERO)));
-        }
         boolean blocked = tagMapInterlock.blocked();
         visionBlockedAlert.set(blocked);
         Logger.recordOutput("Vision/TagMap/Name", tagMap.name());
@@ -345,9 +360,13 @@ public class RobotContainer implements RobotBody {
         }
     }
 
-    /** The command to run in autonomous. */
+    /**
+     * The command to run in autonomous. Lib asks for it when auto starts and starts it before the
+     * scheduler runs, so the heading is set here first: later would undo the auto's own start pose.
+     */
     @Override
     public Command getAutonomousCommand() {
+        updateStartHeading();
         return autoChooser.get();
     }
 
