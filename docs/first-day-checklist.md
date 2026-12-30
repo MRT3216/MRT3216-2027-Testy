@@ -5,6 +5,12 @@ Print this and keep it at the robot. It is the short form of issue #28 and of ph
 Lib's [SystemCore notes](https://github.com/MRT3216/MRT3216-Lib/blob/main/docs/systemcore-notes.md)
 before you start. Agents never deploy: people deploy at the robot.
 
+**Printed before December 26, 2026? Throw it away and print this one:** the firmware rule changed.
+Updating CTRE firmware to 26.70 (section 4) is the only update allowed. No SystemCore image or WPILib
+update. This sheet is for Testy's current versions (WPILib 2027 alpha 7). If Daniel switches Testy to
+the 2027 beta, follow `docs/beta-switch.md` on branch `claude/project-thread-jrnd0r` for versions and
+updates instead.
+
 Date: ______________ Git SHA deployed: ______________ Laptop driver: ______________ Writer: ______________
 
 ## 1. Robot off, on blocks
@@ -12,6 +18,7 @@ Date: ______________ Git SHA deployed: ______________ Laptop driver: ___________
 - [ ] Battery 12.5 V or more on the tester, leads tight (tug test). Two charged spares ready.
 - [ ] Main breaker, PDH and motor breakers seated; no exposed copper.
 - [ ] CAN: one chain from the CANivore through every device to a terminator; every connector wiggled.
+- [ ] Orange Pis unplugged until their PhotonVision version is confirmed to match the code.
 - [ ] Pigeon 2 flat and rigid near the robot center, arrow pointing robot forward.
 - [ ] Each module: steer turns freely by hand, no wobble, bolts tight, CANcoder magnet seated.
 - [ ] SystemCore mounted on metal (it runs hot on wood). Analog sensors are 3.3 V safe.
@@ -49,7 +56,10 @@ If the swerve ever moves off the CANivore onto a SystemCore CAN port: CAN FD off
 
 ## 3. First deploy (robot disabled, on blocks)
 
-- [ ] SystemCore image version (alpha 7 needs image 14; write it down **before** reimaging): ________
+After every deploy or code restart, wait 10 seconds before anyone enables. If a motor keeps going,
+disable, restart the code and wait 10 seconds again.
+
+- [ ] SystemCore image version: ________ (needs 14; if not, don't update: stop and tell Daniel)
 - [ ] `./gradlew build` passes, then WPILib: Deploy; console shows `Robot program starting`.
 - [ ] Driver Station: communications, code and joystick all green; voltage close to the tester.
 - [ ] AdvantageScope metadata: `GitSHA` matches and `GitDirty` says `All changes committed`.
@@ -60,7 +70,11 @@ If the swerve ever moves off the CANivore onto a SystemCore CAN port: CAN FD off
 
 ## 4. CAN devices (Phoenix Tuner X, `Drivetrain` CANivore)
 
-- [ ] 13 devices: 8 TalonFX, 4 CANcoder, 1 Pigeon 2, all on one Phoenix 6 firmware: ________
+- [ ] 13 devices: 8 TalonFX, 4 CANcoder, 1 Pigeon 2.
+- [ ] Firmware on all 13: ________ and on the CANivore: ________ (needs 26.70; if so, change nothing)
+- [ ] Tuesday, Dec 29 only: any that are older may be updated to 26.70 in Tuner X, robot disabled. Pick
+  26.70 by hand, **never 27**. Don't cut the power. New versions: ________
+- [ ] Any newer than 26.70, or an update fails: stop and tell Daniel.
 - [ ] Blink confirms each corner (fix wrong IDs in Tuner X, not in code):
 
 | Corner | Log key | Drive | Steer | CANcoder | ✓ |
@@ -77,11 +91,13 @@ If the swerve ever moves off the CANivore onto a SystemCore CAN port: CAN FD off
 - [ ] Encoder offsets (rotations, `TunerConstants.java:139/150/161/172`). Copy only these four from
   the Tuner X generator. FL ______ FR ______ BL ______ BR ______
 - [ ] Wheels straight: every `turnPosition` reads 0° ± 2°.
+- [ ] **After every code start or restart, before anyone touches the stick:** point the robot away from
+  the drivers, wait for the alliance to show, then hold Menu (Start) for half a second. It resets
+  heading to 0° facing away from the driver station. Until then, stick forward can drive it toward you.
 - [ ] Stick forward, left and twist left: every wheel points and rolls the right way.
 - [ ] Steer-to-drive coupling: steer each module two turns in Tuner X; `drivePositionRad` moves
   under 0.5 rad per turn. Right side flat too? Yes / No (coupling 3.57, `TunerConstants.java:88`)
 - [ ] Gyro: a quarter turn counter-clockwise raises `Drive/Gyro/yawPosition` by 90° ± 2°.
-- [ ] Holding Menu (Start) for half a second resets heading to 0° facing away from the driver station.
 
 ## 6. Later in the week (phase 4)
 

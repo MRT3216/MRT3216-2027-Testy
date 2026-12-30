@@ -118,27 +118,37 @@ final class DriverControlsSim {
 
     /** The sticks do nothing for the rest of auto once the auto has finished, or if there was none. */
     void checkSticksDoNothingInAuto() throws InterruptedException {
-        robot(RobotMode.AUTONOMOUS, true);
-        CommandScheduler.getInstance().schedule(Commands.runOnce(() -> {}, drive));
-        loops.run(20); // the auto is over and the robot has stopped
+        for (boolean anAutoRan : new boolean[] {false, true}) {
+            robot(RobotMode.AUTONOMOUS, true);
+            if (anAutoRan) {
+                CommandScheduler.getInstance().schedule(Commands.runOnce(() -> {}, drive));
+            }
+            loops.run(20); // the auto is over, if there was one, and the robot has stopped
+            assertSticksDoNothing(anAutoRan ? "after an auto" : "with no auto");
+            robot(RobotMode.AUTONOMOUS, false);
+        }
+        robot(RobotMode.TELEOPERATED, true);
+        double[] moved = pushBothSticks();
+        assertTrue(moved[1] > STILL_METERS, "in teleop the sticks drive again, moved " + moved[1]);
+        assertTrue(moved[0] > STILL_DEGREES, "in teleop the sticks turn again, turned " + moved[0]);
+        robot(RobotMode.TELEOPERATED, false);
+    }
+
+    private void assertSticksDoNothing(String when) throws InterruptedException {
         for (double[] push :
                 new double[][] {{1.0, 0.0, 0.0}, {0.0, 1.0, 0.0}, {0.0, 0.0, 1.0}, {-1.0, -1.0, -1.0}}) {
             Pose2d before = drive.getPose();
             sticks(push[0], push[1], push[2]);
             loops.run(20);
             Pose2d after = drive.getPose();
-            String name = "in auto, sticks away " + push[0] + ", left " + push[1] + ", turn " + push[2];
+            String name = "in auto " + when + ", sticks away " + push[0] + ", left " + push[1] + ", turn " + push[2];
             double moved = after.getTranslation().getDistance(before.getTranslation());
             assertTrue(moved < STILL_METERS, name + ": moved " + moved + " m");
             double turned = Math.abs(after.getRotation().minus(before.getRotation()).getDegrees());
             assertTrue(turned < STILL_DEGREES, name + ": turned " + turned + " degrees");
         }
         sticks(0.0, 0.0, 0.0);
-        robot(RobotMode.TELEOPERATED, true);
-        double[] moved = pushBothSticks();
-        assertTrue(moved[1] > STILL_METERS, "in teleop the sticks drive again, moved " + moved[1]);
-        assertTrue(moved[0] > STILL_DEGREES, "in teleop the sticks turn again, turned " + moved[0]);
-        robot(RobotMode.TELEOPERATED, false);
+        loops.run(3);
     }
 
     /**
@@ -160,13 +170,57 @@ final class DriverControlsSim {
         loops.run(3);
         holdMenu(27);
         assertHeading(Rotation2d.ZERO, "Menu pressed again in teleop");
+        robot(RobotMode.TELEOPERATED, false);
+    }
 
-        // A holds a heading from before the reset, so it must not go on after it (see the README).
-        button(driver::setAButton, true);
-        assertButtonHasTheDrive("A before a heading reset");
-        holdMenu(27);
-        assertSticksDrive("A still held after a heading reset");
-        button(driver::setAButton, false);
+    /**
+     * A Menu hold that starts while disabled and goes on into auto does not reset the heading, in auto
+     * or in the teleop after it. Call on the blue alliance with the cameras off.
+     */
+    void checkMenuHeldIntoAuto() throws InterruptedException {
+        Rotation2d turned = Rotation2d.fromDegrees(138.0);
+        robot(RobotMode.AUTONOMOUS, false);
+        setHeading(turned);
+        driver.setMenuButton(true);
+        driver.notifyNewData();
+        loops.run(15); // 0.3 s, so the half second ends in auto
+        robot(RobotMode.AUTONOMOUS, true);
+        loops.run(40);
+        assertHeading(turned, "Menu held from disabled into auto");
+        robot(RobotMode.TELEOPERATED, true);
+        loops.run(40);
+        assertHeading(turned, "Menu held from disabled through auto into teleop");
+        button(driver::setMenuButton, false);
+        robot(RobotMode.TELEOPERATED, false);
+    }
+
+    /**
+     * A Menu reset ends A, B or X until that button is pressed again (see the README).
+     *
+     * @param placeInFrontOfTag puts the enabled robot where X drives to a tag
+     */
+    void checkMenuEndsTheHeldButton(PlaceRobot placeInFrontOfTag) throws InterruptedException {
+        Map<String, Consumer<Boolean>> buttons =
+                Map.of("A", driver::setAButton, "B", driver::setBButton, "X", driver::setXButton);
+        for (String name : buttons.keySet()) {
+            Consumer<Boolean> button = buttons.get(name);
+            robot(RobotMode.TELEOPERATED, true);
+            placeInFrontOfTag.run();
+            button(button, true);
+            Command held = drive.getCurrentCommand();
+            assertButtonHasTheDrive(name + " before a heading reset");
+            holdMenu(20);
+            assertSame(held, drive.getCurrentCommand(), name + " during a short Menu press");
+            holdMenu(27);
+            assertSticksDrive(name + " still held after a heading reset");
+            loops.run(20);
+            assertSticksDrive(name + " still held 0.4 s after a heading reset");
+            button(button, false);
+            placeInFrontOfTag.run();
+            button(button, true);
+            assertButtonHasTheDrive(name + " pressed again after a heading reset");
+            button(button, false);
+        }
         robot(RobotMode.TELEOPERATED, false);
     }
 
