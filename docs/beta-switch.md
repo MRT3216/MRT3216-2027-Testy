@@ -82,8 +82,8 @@ Tuner X cannot always see devices before a robot program runs. If the list is em
 
 The field's zero moved: it was the blue corner and is now the center, with X toward the blue wall. A wrong
 direction does not show as a build error, so check it by eye. **After every start of the code, point the robot
-away from the drivers and press Menu before the first push of the stick.** Without it the stick is right on blue and reversed on red, as on
-the old version. Do every row on blocks, then on the floor at low speed.
+away from the drivers and press Menu before the first push of the stick.** The code sets the
+heading for the alliance by itself since it took in `main`'s start heading, but only in simulation so far. Do every row on blocks, then on the floor at low speed.
 
 | Alliance in the Driver Station | Do | Must happen |
 |---|---|---|
@@ -92,6 +92,7 @@ the old version. Do every row on blocks, then on the floor at low speed.
 | Blue | Turn the robot 90 degrees, stick forward | Still away from the driver |
 | Blue | Hold B and push the stick, then also tap A and Menu | Wheels in an X, the robot stays. A and Menu do nothing while B is held |
 | Blue | Let go of B, then hold A | The heading holds |
+| Red, first enable after a start | Point the robot away from the driver, wait for the alliance, do **not** press Menu, stick forward a little | Away from the driver |
 | Red | Point the robot away from the driver, press Menu | Heading reads **0** degrees |
 | Red | The same stick checks | The same |
 | Both | Push the stick, then disable | Stops |

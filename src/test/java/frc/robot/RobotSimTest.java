@@ -12,21 +12,27 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import frc.robot.auto.TestAutos;
 import frc.robot.constants.TeleopTuning;
 import frc.robot.constants.VisionConstants;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import org.junit.jupiter.api.Test;
 import org.littletonrobotics.junction.LogDataReceiver;
 import org.littletonrobotics.junction.LogTable;
 import org.littletonrobotics.junction.Logger;
 import org.mrt3216.lib.auto.BLineFollower;
+import org.littletonrobotics.junction.networktables.NT4Publisher;
 import org.mrt3216.lib.auto.DriveToPose;
 import org.mrt3216.lib.drive.SwerveDrive;
 import org.mrt3216.lib.util.AllianceFlipUtil;
 import org.mrt3216.lib.util.GeometryUtil;
 import org.mrt3216.lib.util.LoggedTunableNumber;
+import org.mrt3216.lib.util.MatchSummary;
+import org.mrt3216.lib.util.SystemLoadMonitor;
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Scheduler;
 import org.wpilib.command3.sysid.SysIdRoutine;
@@ -43,6 +49,7 @@ import org.wpilib.math.kinematics.ChassisVelocities;
 import org.wpilib.networktables.NetworkTableEntry;
 import org.wpilib.networktables.NetworkTableInstance;
 import org.wpilib.networktables.StringPublisher;
+import org.wpilib.networktables.Topic;
 import org.wpilib.simulation.DriverStationSim;
 import org.wpilib.simulation.SimHooks;
 import org.wpilib.simulation.XboxControllerSim;
@@ -59,6 +66,7 @@ import org.wpilib.simulation.XboxControllerSim;
  *   <li>any loop throws,
  *   <li>loops overrun in a storm (more than a tenth of them slower than {@link #SLOW_LOOP_MS}),
  *   <li>a key from {@link RequiredLogKeys} never reached the log,
+ *   <li>a tile of the Elastic layout shows a topic the robot does not publish, or of another type,
  *   <li>holding X drives to a tag before a camera has confirmed the robot's position, after a pose
  *       reset or after the cameras stop, or does not drive once they have confirmed it,
  *   <li>on either alliance, the sticks, the heading reset, A or B do the wrong thing, the BLine auto
@@ -105,6 +113,7 @@ class RobotSimTest {
         }
     }
 
+    private final SystemLoadMonitor systemLoad = new SystemLoadMonitor();
     private int slowLoops = 0;
     private int totalLoops = 0;
 
@@ -113,6 +122,9 @@ class RobotSimTest {
         Logger.AdvancedHooks.invokePeriodicBeforeUser();
         Scheduler.getDefault().run();
         container.periodic();
+        // Lib's MrtRobot runs these two each loop; this test runs the robot without it.
+        MatchSummary.shared().periodic(Logger.getTimestampNanos() / 1e9);
+        systemLoad.update();
         Logger.AdvancedHooks.invokePeriodicAfterUser(0, 0);
         long elapsedMs = (System.nanoTime() - start) / 1_000_000;
         totalLoops++;
@@ -277,7 +289,7 @@ class RobotSimTest {
 
     /**
      * Before any heading reset, auto or camera: a blue robot that was placed facing away from its
-     * drivers drives away from them. Red has to press Menu first.
+     * drivers drives away from them. {@link StartHeadingSimTest} has the rest, red included.
      */
     private void checkStickRightAfterStart(RobotContainer container) throws InterruptedException {
         XboxControllerSim driver = new XboxControllerSim(0);
@@ -527,14 +539,60 @@ class RobotSimTest {
         loops(container, 2);
     }
 
+    /** Every tile of the Elastic layout shows a topic the robot publishes, of the type it expects. */
+    private static void checkDashboardTopics() throws InterruptedException, IOException {
+        Map<String, String> problems = dashboardProblems();
+        long deadline = System.currentTimeMillis() + 4000;
+        while (!problems.isEmpty() && System.currentTimeMillis() < deadline) {
+            Thread.sleep(20); // the logger publishes on another thread
+            problems = dashboardProblems();
+        }
+        assertEquals(Map.of(), problems, "dashboard tiles the robot does not feed");
+    }
+
+    private static Map<String, String> dashboardProblems() throws IOException {
+        Map<String, String> published = new TreeMap<>();
+        for (Topic topic : NetworkTableInstance.getDefault().getTopics()) {
+            if (topic.exists()) {
+                published.put(topic.getName(), topic.getTypeString());
+            }
+        }
+        Map<String, String> problems = new TreeMap<>();
+        for (DashboardLayout.Tile tile : DashboardLayout.tiles()) {
+            String where = tile.tab() + " / " + tile.title() + ": " + tile.topic();
+            String type = published.get(tile.topic());
+            // Tiles that read a whole table: the one topic in it that they cannot work without.
+            String needed =
+                    switch (tile.type()) {
+                        case "Dropdown Chooser" -> "/options";
+                        case "Field" -> "/Robot";
+                        case "Alerts" -> "/errors";
+                        default -> "/";
+                    };
+            boolean isTable = published.containsKey(tile.topic() + needed);
+            if (DashboardLayout.NOT_IN_THE_SIM_TEST.contains(tile.topic())) {
+                if (type != null) {
+                    problems.put(where, "is published: take it off the list");
+                }
+            } else if (tile.dataType() == null ? !isTable : type == null) {
+                problems.put(where, "is not published");
+            } else if (tile.dataType() != null && !tile.dataType().equals(type)) {
+                problems.put(where, "is " + type + ", the tile expects " + tile.dataType());
+            }
+        }
+        return problems;
+    }
+
     @Test
-    void robotRunsDisabledThenAutonomousAndLogsTheRequiredKeys() throws InterruptedException {
+    void robotRunsDisabledThenAutonomousAndLogsTheRequiredKeys()
+            throws InterruptedException, IOException {
         assertTrue(HAL.initialize());
         SimHooks.pauseTiming();
         Logger.AdvancedHooks.disableRobotBaseCheck();
         KeyCollector collector = new KeyCollector();
         Logger.setTunablePrefix(""); // as Lib's MrtRobot does: puts /Tuning/... where VISION_MAX_AGE looks
         Logger.addDataReceiver(collector);
+        Logger.addDataReceiver(new NT4Publisher()); // what the dashboard reads
         Logger.start();
         try {
             DriverStationSim.setAllianceStationId(AllianceStationID.BLUE_1);
@@ -622,6 +680,8 @@ class RobotSimTest {
                                     + missing
                                     + "\nkeys that were written:\n"
                                     + String.join("\n", new TreeSet<>(collector.keys)));
+
+            checkDashboardTopics();
         } finally {
             LoggedTunableNumber.setTuningMode(false);
             Scheduler.getDefault().cancelAll();
