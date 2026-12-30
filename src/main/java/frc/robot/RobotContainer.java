@@ -35,7 +35,9 @@ import org.wpilib.command2.Commands;
 import org.wpilib.command2.SubsystemBase;
 import org.wpilib.command2.button.CommandXboxController;
 import org.wpilib.command2.sysid.SysIdRoutine;
+import org.wpilib.driverstation.Alliance;
 import org.wpilib.driverstation.DriverStationErrors;
+import org.wpilib.driverstation.MatchState;
 import org.wpilib.driverstation.RobotState;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
@@ -69,6 +71,8 @@ public class RobotContainer implements RobotBody {
                     Alert.Level.HIGH);
 
     private final CommandXboxController driver = new CommandXboxController(0);
+    private final StartHeading startHeading = new StartHeading();
+    private final Command holdHeading;
 
     // Inputs for the camera mount check (see configureBindings)
     private final LoggedTunableNumber checkCamera = new LoggedTunableNumber("TransformCheck/Camera", 0);
@@ -114,6 +118,11 @@ public class RobotContainer implements RobotBody {
         new SubsystemBase("PoseResetCheck") {
             @Override
             public void periodic() {
+                // Before any button or drive command runs in this loop. Never during an auto: it drives
+                // on the heading it set itself. getAutonomousCommand() does it before the auto starts.
+                if (!RobotState.isAutonomousEnabled()) {
+                    updateStartHeading();
+                }
                 visionConfirmation.checkForReset(Timer.getTimestamp());
             }
         };
@@ -179,6 +188,18 @@ public class RobotContainer implements RobotBody {
         autoChooser = AutoSetup.buildAutoChooser("Auto Choices");
         addTestRoutines();
 
+        holdHeading =
+                Commands.defer(
+                        () -> {
+                            Rotation2d heading = DriveCommands.snap45(drive.getRotation());
+                            return DriveCommands.joystickDriveAtAngle(
+                                    drive,
+                                    DriveConstants.TELEOP,
+                                    () -> -driver.getLeftY(),
+                                    () -> -driver.getLeftX(),
+                                    () -> heading);
+                        },
+                        java.util.Set.of(drive));
         configureBindings();
     }
 
@@ -226,19 +247,7 @@ public class RobotContainer implements RobotBody {
                         () -> TeleopTuning.scaleTurnStick(-driver.getRightX(), DriveConstants.TELEOP.deadband())));
 
         // A (hold): keep driving, but hold the heading snapped to the nearest 45 degrees.
-        driver.a()
-                .whileTrue(
-                        Commands.defer(
-                                () -> {
-                                    Rotation2d heading = DriveCommands.snap45(drive.getRotation());
-                                    return DriveCommands.joystickDriveAtAngle(
-                                            drive,
-                                            DriveConstants.TELEOP,
-                                            () -> -driver.getLeftY(),
-                                            () -> -driver.getLeftX(),
-                                            () -> heading);
-                                },
-                                java.util.Set.of(drive)));
+        driver.a().whileTrue(holdHeading);
 
         // B (hold): lock the wheels in an X.
         driver.b().whileTrue(Commands.run(drive::stopWithX, drive));
@@ -278,13 +287,45 @@ public class RobotContainer implements RobotBody {
         driver.menu()
                 .onTrue(
                         Commands.runOnce(
-                                        () ->
-                                                drive.setPose(
-                                                        new Pose2d(
-                                                                drive.getPose().getTranslation(),
-                                                                AllianceFlipUtil.apply(Rotation2d.ZERO))),
+                                        () -> {
+                                            Optional<Alliance> alliance = MatchState.getAlliance();
+                                            startHeading.setByDriver(alliance);
+                                            faceAwayFromDrivers(alliance);
+                                        },
                                         drive)
                                 .ignoringDisable(true));
+    }
+
+    /** Corrects the heading for our alliance when it has to (see {@link StartHeading}). */
+    private void updateStartHeading() {
+        double now = Timer.getTimestamp();
+        visionConfirmation.checkForReset(now); // a reset takes back what a camera confirmed
+        boolean confirmed = !Double.isNaN(visionConfirmation.ageSecs(now)); // at any age: the gyro holds it
+
+        boolean enabled = RobotState.isEnabled(); // before the alliance, see StartHeading.update
+        Optional<Alliance> alliance = MatchState.getAlliance();
+        switch (startHeading.update(enabled, alliance, confirmed)) {
+            case FACE_AWAY -> faceAwayFromDrivers(alliance);
+            case TURN_AROUND -> {
+                setHeading(drive.getRotation().plus(Rotation2d.PI));
+                holdHeading.cancel(); // it would spin the robot to the old heading; press A again
+            }
+            case NONE -> {}
+        }
+    }
+
+    /**
+     * Sets the heading to "front faces away from our drivers". Takes the alliance because the real
+     * Driver Station can change it between two reads in the same loop.
+     */
+    private void faceAwayFromDrivers(Optional<Alliance> alliance) {
+        boolean red = alliance.orElse(Alliance.BLUE) == Alliance.RED;
+        setHeading(AllianceFlipUtil.apply(Rotation2d.ZERO, red));
+    }
+
+    /** Sets the heading; X and Y stay. */
+    private void setHeading(Rotation2d heading) {
+        drive.setPose(new Pose2d(drive.getPose().getTranslation(), heading));
     }
 
     /**
@@ -337,9 +378,13 @@ public class RobotContainer implements RobotBody {
         }
     }
 
-    /** The command to run in autonomous. */
+    /**
+     * The command to run in autonomous. Lib asks for it when auto starts and starts it before the
+     * scheduler runs, so the heading is set here first: later would undo the auto's own start pose.
+     */
     @Override
     public Command getAutonomousCommand() {
+        updateStartHeading();
         return autoChooser.get();
     }
 

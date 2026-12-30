@@ -36,6 +36,13 @@ The full submodule cheat sheet (pulling, updating the lib, changing lib code) is
 
 ## Controls (driver, port 0)
 
+Until the robot is first enabled, it takes its front to face away from our drivers when the Driver
+Station first shows red, or changes alliance. If red first shows after it was enabled, it turns its
+heading 180 degrees once; if A was held, press it again. During an auto it waits until the auto ends, also
+when the auto set the heading: that start was for blue. A heading that a camera confirmed always stays. If
+the robot stands another way, or the alliance changed after it was enabled, point its front away from the drivers
+and press Start.
+
 | Input | Action |
 |---|---|
 | Left stick | Drive (field relative) |
