@@ -1,19 +1,19 @@
 # Switching Testy to the WPILib 2027 beta
 
-Do this only after Daniel says yes. It takes the robot from WPILib alpha 7 to the 2027.1-1 beta, on the
-branch `claude/project-thread-jrnd0r`. `main` stays on alpha 7, so going back is possible. This code has
-driven only in simulation, on blue and red. `Main` refuses to start on a real robot until that yes: Claude then
-removes the lock, runs the tests again and gives the exact commit to deploy. Checked at the sources on December 25, 2026.
+Daniel said yes on December 30, 2026 to steps 1 to 5: the switch and a **disabled** start. **Enabling (step 6) waits for
+his next yes.** It takes the robot from WPILib alpha 7 to the 2027.1-1 beta, on the branch
+`claude/project-thread-jrnd0r`. `main` stays on alpha 7. This code has run only in simulation, on blue and red.
+Versions checked again on December 30, 2026.
 
 Robot on blocks until step 6. **All parts go together:** a robot with only half of them changed will not run.
 
 | Part | Now | For the beta |
 |---|---|---|
-| SystemCore image | 14 | 2027.1, newest build |
-| WPILib on the laptop | 2027 alpha 7 | 2027.1-1.0-beta |
+| SystemCore image | 2027.0.0-beta17 (a beta unit) | 2027.1 for beta units, build 271 or newer |
+| WPILib on the laptop | 2027 alpha 7 | 2027.1-1.1-beta |
 | Driver Station | FIRST, alpha 7 | FIRST 2027.1.0-beta. The NI Driver Station does not work |
-| CANivore package on the SystemCore | for image 14 | `canivore-usb` 1.18 for OS 27.1 |
-| Firmware: 8 TalonFX, 4 CANcoder, 1 Pigeon | 26.70 | 27.0.x |
+| CANivore package on the SystemCore | for image 17 | `canivore-usb` 1.18 for OS 27.1 |
+| Firmware: 8 TalonFX, 4 CANcoder, 1 Pigeon | 26.1 | 27.0.x |
 | Firmware: CANivore | see Tuner X | the newest offered. CTRE listed 26.70 as newest; there was no 27 |
 | Tuner X | 2026.10 Preview | 2027.0 Preview |
 | PhotonVision on the Orange Pis | unknown | **unplugged** for the first drive |
@@ -22,14 +22,13 @@ Robot on blocks until step 6. **All parts go together:** a robot with only half 
 
 The laptop needs 64-bit Windows 11.
 
-- [WPILib 2027.1-1.0-beta](https://github.com/wpilibsuite/allwpilib/releases/tag/v2027.1-1.0-beta). It installs next to alpha 7. Keep alpha 7.
+- [WPILib 2027.1-1.1-beta](https://github.com/wpilibsuite/allwpilib/releases/tag/v2027.1-1.1-beta). It installs next to alpha 7. Keep alpha 7.
 - [FIRST Driver Station 2027.1.0-beta](https://github.com/wpilibsuite/FirstDriverStation-Public).
-- [The 2027.1 SystemCore image](https://github.com/LimelightVision/systemcore-os-public/releases), the `.llupdate` file. A unit
-  without a label is an **alpha** unit; otherwise take the beta file. Take the newest 2027.1 build:
-  at least 271 for beta, 440 for alpha.
-- **To go back:** from the same page, image 14 for the same kind of unit, both the `.llupdate` and the `.zip`
-  (builds 210 for beta and 380 for alpha), and the [Limelight Hardware Manager](https://github.com/wpilibsuite/SystemCoreTesting#tooling).
-- [`canivore-usb` 1.18 for Systemcore OS 27.1](https://github.com/wpilibsuite/SystemCoreTesting/blob/main/CTR-Phoenix.md#downloads), and the version for image 14 that is on the robot now.
+- [The 2027.1 SystemCore image](https://github.com/LimelightVision/systemcore-os-public/releases), the `.llupdate` file. Testy has a
+  **beta** unit: take the beta file. Take the newest 2027.1 build:
+  at least 271.
+- **To go back:** from the same page, image 2027.0.0-beta17 (build 233), both the `.llupdate` and the `.zip`, and the [Limelight Hardware Manager](https://github.com/wpilibsuite/SystemCoreTesting#tooling).
+- [`canivore-usb` 1.18 for Systemcore OS 27.1](https://github.com/wpilibsuite/SystemCoreTesting/blob/main/CTR-Phoenix.md#downloads), and the version for image 17 that is on the robot now.
 - Tuner X Preview, from the same CTRE page.
 - The code, once with internet, so everything is on the laptop:
 
@@ -79,7 +78,7 @@ Tuner X cannot always see devices before a robot program runs. If the list is em
    If not, stop. Don't change the offsets.
 5. Leave it disabled for 5 minutes. No restart, and the loop stays under 20 ms.
 
-## 6. First drive
+## 6. First drive (another day, after Daniel's yes)
 
 The field's zero moved: it was the blue corner and is now the center, with X toward the blue wall. A wrong
 direction does not show as a build error, so check it by eye. **After every start of the code, point the robot
@@ -128,8 +127,9 @@ The Limelight's half turn is not checked on a Limelight either. Leave it off.
 
 Not tried, and no source promises that it works.
 
-1. Unplug the Orange Pis. In Tuner X, choose **Custom** as the firmware year, and put 26.70 back on the 13 devices.
-2. Put image 14 back with the `.llupdate`. If the web page refuses it, use the `.zip` with the Limelight Hardware
+1. Unplug the Orange Pis. Put 26.1 back on the 13 devices, the version they had. `main` needs 26.70, which Tuner X
+   does not offer (December 30), so `main` is not known to drive after this until 26.70 is found.
+2. Put image beta17 back with the `.llupdate`. If the web page refuses it, use the `.zip` with the Limelight Hardware
    Manager in flash mode. That erases the SystemCore: set team number 3216 again.
 3. Install the old `canivore-usb` package again.
 4. `git switch main`, `git submodule update --init --recursive`, and deploy from **WPILib 2027 alpha 7**, with the alpha 7 Driver Station.

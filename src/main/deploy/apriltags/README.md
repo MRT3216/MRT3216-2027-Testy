@@ -10,7 +10,7 @@ PhotonVision imports). Two kinds live here, and they are set separately:
 
 ## Official layout: switching to the 2027 field
 
-Our WPILib (2027.1-1.0-beta) ends at the 2026 field, so the 2027 field comes from a file.
+Our WPILib (2027.1-1.1-beta) ends at the 2026 field, so the 2027 field comes from a file.
 
 1. Download the 2027 layout JSON from WPILib
    ([allwpilib, `fields/src/main/native/resources/org/wpilib/fields/frc`](https://github.com/wpilibsuite/allwpilib/tree/main/fields/src/main/native/resources/org/wpilib/fields/frc)).

@@ -4,10 +4,10 @@ Robot code for **Testy**, FRC Team 3216's swerve test robot: a drive base with c
 test vision and autos on the 2027 control system (Systemcore) before the competition robot exists.
 The competition robot's repo starts from this one.
 
-> **Beta branch, simulation only.** This branch is on the WPILib beta, Commands v3 and BLine, and `Main`
-> refuses to start on a real robot. `lib/docs/wpilib-beta.md` says what changed and what it waits for.
+> **Beta branch, run only in simulation so far.** This branch is on the WPILib beta, Commands v3 and BLine. On the
+> robot: start it disabled only, and don't enable yet. `docs/beta-switch.md` has the steps, `lib/docs/wpilib-beta.md` what changed.
 
-- WPILib **2027.1-1.0-beta**, Java 25, Commands v3
+- WPILib **2027.1-1.1-beta**, Java 25, Commands v3
 - AdvantageKit logging and replay, Phoenix 6 swerve, BLine, PhotonVision (+ optional
   Limelight for comparison)
 - Shared code (drive, vision, autos, utilities) comes from [MRT3216-Lib](https://github.com/MRT3216/MRT3216-Lib) in the

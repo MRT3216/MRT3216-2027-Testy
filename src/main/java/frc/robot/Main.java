@@ -10,11 +10,6 @@ public final class Main {
     private Main() {}
 
     public static void main(String... args) {
-        // Beta branch: not reviewed or tried on a robot yet. docs/wpilib-beta.md says what has to happen
-        // before this check goes away.
-        if (RobotBase.isReal()) {
-            throw new IllegalStateException("The WPILib beta branch is for simulation only.");
-        }
         RobotBase.startRobot(Robot::new);
     }
 }

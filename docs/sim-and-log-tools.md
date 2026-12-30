@@ -37,7 +37,7 @@ the sticks. It needs Node 22 or newer.
 
 > **Wait for the WPILib beta.** On WPILib 2027 alpha 7, which `main` uses, every command hangs with no
 > message: the tool waits for a `>autonomous` value that alpha 7 never sends. The same version worked
-> unchanged on our 2027.1-1.0-beta branch.
+> unchanged on our 2027.1-1.1-beta branch.
 
 Start the simulation with its WebSocket server on (`AW_SIM_SMOKE` turns it on; leave it unset for
 AdvantageKit replay):
