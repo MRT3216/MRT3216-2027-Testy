@@ -67,7 +67,7 @@ bumped touchpad can't move a tile. Changing tabs is manual: click **Drive** befo
 |---|---|
 | Before match | Drive team: pick the auto, check the alliance, position, controller, cameras and battery |
 | Drive | Driver and coach: match clock, alliance, map, whether a camera agrees, alerts |
-| Pit check | Pit crew: every drive motor and encoder, computer load, which code is on the robot |
+| Pit check | Pit crew: every drive motor and encoder, loop time, which code is on the robot |
 | Testing | Programmers: camera checks, return check, drive to tag, battery graph. The number boxes need `Constants.tuningMode`; press Enter after each one |
 
 Things to know:
