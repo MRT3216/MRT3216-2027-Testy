@@ -301,18 +301,7 @@ public class RobotContainer implements RobotBody {
         // mount. Set the pose, tag and camera under /Tuning/TransformCheck first; results are
         // logged under Vision/TransformCheck.
         driver.view()
-                .onTrue(
-                        Commands.defer(
-                                () ->
-                                        vision.transformCheckCommand(
-                                                (int) checkCamera.get(),
-                                                (int) checkTagId.get(),
-                                                () ->
-                                                        new Pose2d(
-                                                                checkRobotX.get(),
-                                                                checkRobotY.get(),
-                                                                Rotation2d.fromDegrees(checkRobotDeg.get()))),
-                                java.util.Set.of(vision)));
+                .onTrue(Commands.defer(this::transformCheck, java.util.Set.of(vision)));
 
         // Menu (Start), held for half a second: reset the heading so the robot's front faces away
         // from our driver station. A stray press would leave the sticks steering the wrong way, so a
@@ -329,6 +318,34 @@ public class RobotContainer implements RobotBody {
                                         },
                                         drive)
                                 .ignoringDisable(true));
+    }
+
+    /**
+     * The mount check for the camera and tag typed under /Tuning/TransformCheck. A mistyped number
+     * only logs an error: an exception here would stop the robot program.
+     */
+    private Command transformCheck() {
+        int camera = (int) checkCamera.get();
+        int tagId = (int) checkTagId.get();
+        int cameraCount = VisionConstants.allCameras().size();
+        String error = "";
+        if (camera < 0 || camera >= cameraCount) {
+            error = "No camera " + camera + ": use 0 to " + (cameraCount - 1);
+        } else if (tagMap.field().getTagPose(tagId).isEmpty()) {
+            error = "No tag " + tagId + " on the field";
+        }
+        Logger.recordOutput("Vision/TransformCheck/Error", error);
+        if (!error.isEmpty()) {
+            return Commands.none();
+        }
+        return vision.transformCheckCommand(
+                camera,
+                tagId,
+                () ->
+                        new Pose2d(
+                                checkRobotX.get(),
+                                checkRobotY.get(),
+                                Rotation2d.fromDegrees(checkRobotDeg.get())));
     }
 
     /** Corrects the heading for our alliance when it has to (see {@link StartHeading}). */

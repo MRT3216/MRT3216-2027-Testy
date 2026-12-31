@@ -62,7 +62,8 @@ import org.wpilib.simulation.XboxControllerSim;
  *   <li>a tile of the Elastic layout shows a topic the robot does not publish, or of another type,
  *   <li>holding X drives to a tag before a camera has confirmed the robot's position, after a pose
  *       reset or after the cameras stop, or does not drive once they have confirmed it,
- *   <li>a driver button does not do what {@link DriverControlsSim} expects.
+ *   <li>a driver button does not do what {@link DriverControlsSim} expects,
+ *   <li>View with a camera or tag number that does not exist throws, or logs no error.
  * </ul>
  *
  * <p>Robot time is simulated: timing is paused and each loop steps it by {@link #LOOP_SECONDS}, so
@@ -94,10 +95,12 @@ class RobotSimTest {
     /** Remembers every key of every table the logger sends out. */
     private static final class KeyCollector implements LogDataReceiver {
         final Set<String> keys = ConcurrentHashMap.newKeySet();
+        volatile String transformCheckError = "";
 
         @Override
         public void putTable(LogTable table) {
             keys.addAll(table.getAll(false).keySet());
+            transformCheckError = table.get("RealOutputs/Vision/TransformCheck/Error", "");
         }
     }
 
@@ -256,6 +259,66 @@ class RobotSimTest {
         controls.checkFirmPushCancelsTheDriveToATag(placeInFrontOfTag);
     }
 
+    /**
+     * Presses View with each number typed under /Tuning/TransformCheck. A camera or tag that does
+     * not exist must log an error and start nothing; a good pair must start the check.
+     */
+    private void checkViewRejectsBadNumbers(RobotContainer container, KeyCollector collector)
+            throws InterruptedException {
+        DriverStationSim.setRobotMode(RobotMode.TELEOPERATED);
+        DriverStationSim.setEnabled(true);
+        DriverStationSim.notifyNewData();
+
+        int cameras = VisionConstants.allCameras().size();
+        int tag = VisionConstants.FIELD.getTags().get(0).getID();
+        pressView(container, collector, cameras, tag, "No camera " + cameras);
+        pressView(container, collector, -1, tag, "No camera -1");
+        pressView(container, collector, 0, -1, "No tag -1");
+        // The good pair starts the check: it writes its sample count after 2 s.
+        String samples =
+                "/RealOutputs/Vision/TransformCheck/"
+                        + VisionConstants.allCameras().get(0).name()
+                        + "/Samples";
+        pressView(container, collector, 0, tag, "");
+        loops(container, (int) Math.ceil(2.2 / LOOP_SECONDS));
+        long deadline = System.currentTimeMillis() + 4000;
+        while (!collector.keys.contains(samples) && System.currentTimeMillis() < deadline) {
+            Thread.sleep(20);
+        }
+        assertTrue(collector.keys.contains(samples), "View with a good camera and tag runs the check");
+
+        DriverStationSim.setEnabled(false);
+        DriverStationSim.notifyNewData();
+        CommandScheduler.getInstance().cancelAll();
+        loops(container, 2);
+    }
+
+    private void pressView(
+            RobotContainer container, KeyCollector collector, int camera, int tag, String error)
+            throws InterruptedException {
+        NetworkTableInstance.getDefault().getEntry("/Tuning/TransformCheck/Camera").setDouble(camera);
+        NetworkTableInstance.getDefault().getEntry("/Tuning/TransformCheck/TagId").setDouble(tag);
+        loops(container, 2);
+        XboxControllerSim driver = new XboxControllerSim(0);
+        driver.setViewButton(true);
+        driver.notifyNewData();
+        loops(container, 3);
+        // The logger hands tables to its receivers on another thread.
+        long deadline = System.currentTimeMillis() + 4000;
+        while (!matches(collector.transformCheckError, error) && System.currentTimeMillis() < deadline) {
+            Thread.sleep(20);
+        }
+        String logged = collector.transformCheckError;
+        assertTrue(matches(logged, error), () -> "View logged \"" + logged + "\", not \"" + error + '"');
+        driver.setViewButton(false);
+        driver.notifyNewData();
+        loops(container, 2);
+    }
+
+    private static boolean matches(String logged, String expected) {
+        return expected.isEmpty() ? logged.isEmpty() : logged.startsWith(expected);
+    }
+
     /** Every tile of the Elastic layout shows a topic the robot publishes, of the type it expects. */
     private static void checkDashboardTopics() throws InterruptedException, IOException {
         Map<String, String> problems = dashboardProblems();
@@ -383,6 +446,8 @@ class RobotSimTest {
                                     + String.join("\n", new TreeSet<>(collector.keys)));
 
             checkDashboardTopics();
+            // Last: a check that runs publishes topics the dashboard check expects to be absent.
+            checkViewRejectsBadNumbers(container, collector);
         } finally {
             LoggedTunableNumber.setTuningMode(false);
             CommandScheduler.getInstance().cancelAll();
