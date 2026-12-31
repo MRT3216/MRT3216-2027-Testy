@@ -78,7 +78,8 @@ disable, restart the code and wait 10 seconds again.
 - [ ] Tuesday, Dec 29 only: any that are older may be updated to 26.70 in Tuner X, robot disabled. Pick
   26.70 by hand, **never 27**. Don't cut the power. New versions: ________
 - [ ] Any newer than 26.70, or an update fails: stop and tell Daniel.
-- [ ] Blink confirms each corner (fix wrong IDs in Tuner X, not in code):
+- [ ] Blink confirms each corner (fix wrong IDs in Tuner X, not in code, with the robot code stopped; never two
+  devices of one type on one ID, so swap through an unused ID such as 60):
 
 | Corner | Log key | Drive | Steer | CANcoder | ✓ |
 | --- | --- | --- | --- | --- | --- |
