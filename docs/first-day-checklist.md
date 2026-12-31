@@ -59,6 +59,9 @@ If the swerve ever moves off the CANivore onto a SystemCore CAN port: CAN FD off
 After every deploy or code restart, wait 10 seconds before anyone enables. If a motor keeps going,
 disable, restart the code and wait 10 seconds again.
 
+- [ ] **Before deploying:** devices renumbered to the table in section 4, in Tuner X, by the corner they are on
+  now, with no robot code running. Change the drive motor that is now ID 12 **first**: 12 is now the front left
+  steer motor, and two motors must never both be 12. No devices listed: stop and tell Daniel.
 - [ ] SystemCore image version: ________ (needs 14; if not, don't update: stop and tell Daniel)
 - [ ] `./gradlew build` passes, then WPILib: Deploy; console shows `Robot program starting`.
 - [ ] Driver Station: communications, code and joystick all green; voltage close to the tester.
