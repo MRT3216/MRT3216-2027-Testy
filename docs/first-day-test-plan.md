@@ -64,7 +64,7 @@ memory.
 | --- | --- | --- | --- |
 | Drive and steer motor type | `DriveConstants.DRIVE_MOTOR`, `STEER_MOTOR` | Kraken X60 (FOC) | Read the motor label. Falcon 500: change to `DCMotor.getFalcon500Foc(1)`. Only affects sim and PathPlanner. |
 | CAN bus | `TunerConstants.kCANBus`, `DriveConstants.CAN_FD` | CANivore named `Drivetrain`, CAN FD on | Look for the CANivore on the robot. If the swerve moved to a Systemcore CAN port, change both and set `ODOMETRY_FREQUENCY_HZ` to 100. |
-| CAN IDs | `TunerConstants` | FL drive 3, steer 1, CANcoder 2; FR 6/4/5; BL 9/7/8; BR 12/10/11; Pigeon 2 = 14 | Checked live in phase 2. |
+| CAN IDs | `TunerConstants` | FL drive 11, steer 12, CANcoder 13; FR 21/22/23; BL 41/42/43; BR 31/32/33; Pigeon 2 = 14. Set each device to match in Tuner X, by the corner it is on now; code with these IDs does not drive devices still set to 1 to 12. | Checked live in phase 2. |
 | Module positions | `TunerConstants` `k*XPos/YPos` | ±10.75 in from center (21.5 in square) | Measure wheel center to wheel center, front to back and side to side. Half of each is the X and Y. |
 | Gear ratios, wheel size | `kDriveGearRatio`, `kSteerGearRatio`, `kWheelRadius` | 6.746:1 drive (L2-style), 12.8:1 steer, 2 in radius | Read the module type and gearing off the module. Wheel radius is measured properly in phase 4. |
 | Robot mass | `DriveConstants.ROBOT_MASS_KG` | 74.088 kg (template) | Weigh the robot with battery and bumpers: weigh a person, then the person holding the robot, subtract. |
