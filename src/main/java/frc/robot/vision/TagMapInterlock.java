@@ -5,7 +5,7 @@ package frc.robot.vision;
 
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
-import org.wpilib.command2.button.Trigger;
+import org.wpilib.command3.Trigger;
 import org.wpilib.fields.Field;
 
 /**

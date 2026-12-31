@@ -28,7 +28,7 @@
             "height": 128.0,
             "type": "Large Text Display",
             "properties": {
-              "topic": "/AdvantageKit/NetworkInputs/Auto Choices",
+              "topic": "/AdvantageKit/TunableInputs/Auto Choices/selected",
               "period": 0.06,
               "data_type": "string"
             }
@@ -126,7 +126,7 @@
               "topic": "/AdvantageKit/RealOutputs/Odometry",
               "period": 0.06,
               "field_game": "Rebuilt",
-              "coordinate_system": "wall_blue",
+              "coordinate_system": "center",
               "robot_width": 0.84,
               "robot_length": 0.84,
               "show_other_objects": false,
@@ -311,7 +311,7 @@
               "topic": "/AdvantageKit/RealOutputs/Odometry",
               "period": 0.06,
               "field_game": "Rebuilt",
-              "coordinate_system": "wall_blue",
+              "coordinate_system": "center",
               "robot_width": 0.84,
               "robot_length": 0.84,
               "show_other_objects": false,
@@ -956,7 +956,7 @@
               "topic": "/AdvantageKit/RealOutputs/Odometry",
               "period": 0.06,
               "field_game": "Rebuilt",
-              "coordinate_system": "wall_blue",
+              "coordinate_system": "center",
               "robot_width": 0.84,
               "robot_length": 0.84,
               "show_other_objects": true,

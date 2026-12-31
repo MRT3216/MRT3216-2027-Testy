@@ -29,14 +29,10 @@ final class DashboardLayout {
                     "/AdvantageKit/RealMetadata/GitBranch",
                     "/AdvantageKit/RealMetadata/GitDirty",
                     "/AdvantageKit/RealMetadata/GitSHA",
-                    // Written when a return-check auto ends.
-                    "/AdvantageKit/RealOutputs/Auto/ReturnCheck/ErrorDegrees",
-                    "/AdvantageKit/RealOutputs/Auto/ReturnCheck/ErrorMeters",
-                    // Written 2 s after the driver presses View for the camera mount check.
+                    // Written 2 s after the driver presses View for the camera mount check, which the test does for the
+                    // center camera only.
                     "/AdvantageKit/RealOutputs/Vision/TransformCheck/Back_Cam/RotationErrorDeg",
-                    "/AdvantageKit/RealOutputs/Vision/TransformCheck/Back_Cam/TranslationErrorCm",
-                    "/AdvantageKit/RealOutputs/Vision/TransformCheck/Center_Cam/RotationErrorDeg",
-                    "/AdvantageKit/RealOutputs/Vision/TransformCheck/Center_Cam/TranslationErrorCm");
+                    "/AdvantageKit/RealOutputs/Vision/TransformCheck/Back_Cam/TranslationErrorCm");
 
     /**
      * One tile. {@code dataType} is null for tiles that show a whole table (a chooser, the field).

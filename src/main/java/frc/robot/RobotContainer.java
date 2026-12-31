@@ -13,8 +13,8 @@ import frc.robot.vision.VisionConfirmation;
 import java.util.List;
 import java.util.Optional;
 import org.littletonrobotics.junction.Logger;
-import org.littletonrobotics.junction.networktables.LoggedNetworkChooser;
 import org.mrt3216.lib.auto.AutoSetup;
+import org.mrt3216.lib.auto.BLineFollower;
 import org.mrt3216.lib.auto.DriveToPose;
 import org.mrt3216.lib.drive.DriveCommands;
 import org.mrt3216.lib.drive.DriveFactory;
@@ -23,6 +23,7 @@ import org.mrt3216.lib.drive.SwerveDrive;
 import org.mrt3216.lib.robot.RobotBody;
 import org.mrt3216.lib.robot.RobotMode;
 import org.mrt3216.lib.util.AllianceFlipUtil;
+import org.mrt3216.lib.util.FieldFrame;
 import org.mrt3216.lib.util.LoggedTunableNumber;
 import org.mrt3216.lib.vision.CameraConfig;
 import org.mrt3216.lib.vision.Vision;
@@ -30,11 +31,10 @@ import org.mrt3216.lib.vision.VisionIO;
 import org.mrt3216.lib.vision.VisionIOLimelight;
 import org.mrt3216.lib.vision.VisionIOPhotonVision;
 import org.mrt3216.lib.vision.VisionIOPhotonVisionSim;
-import org.wpilib.command2.Command;
-import org.wpilib.command2.Commands;
-import org.wpilib.command2.SubsystemBase;
-import org.wpilib.command2.button.CommandXboxController;
-import org.wpilib.command2.sysid.SysIdRoutine;
+import org.wpilib.command3.Command;
+import org.wpilib.command3.Scheduler;
+import org.wpilib.command3.button.CommandXboxController;
+import org.wpilib.command3.sysid.SysIdRoutine;
 import org.wpilib.driverstation.Alliance;
 import org.wpilib.driverstation.DriverStationErrors;
 import org.wpilib.driverstation.MatchState;
@@ -43,6 +43,8 @@ import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.system.Filesystem;
 import org.wpilib.system.Timer;
+import org.wpilib.tunable.Selectable;
+import org.wpilib.tunable.Tunables;
 import org.wpilib.util.Alert;
 
 /**
@@ -81,7 +83,8 @@ public class RobotContainer implements RobotBody {
     private final LoggedTunableNumber checkRobotY = new LoggedTunableNumber("TransformCheck/RobotY", 0.0);
     private final LoggedTunableNumber checkRobotDeg =
             new LoggedTunableNumber("TransformCheck/RobotDeg", 0.0);
-    private final LoggedNetworkChooser<Command> autoChooser;
+    private final Selectable<Command> autoChooser = new Selectable<>();
+    private final BLineFollower paths;
 
     /**
      * Sim only: fraction of wheel travel lost to slip, so odometry drifts from where the simulated
@@ -112,20 +115,10 @@ public class RobotContainer implements RobotBody {
                         Alert.Level.HIGH);
         tagMapLoadFailedAlert.set(tagMap.loadError().isPresent());
 
-        // Must be created before the drive: subsystems run in the order they were created, and the
+        // Must be added before the drive: periodic callbacks run in the order they were added, and the
         // drive's odometry update hides a pose reset (see VisionConfirmation). A reset can come from
         // a command, or from an auto that starts before the scheduler runs.
-        new SubsystemBase("PoseResetCheck") {
-            @Override
-            public void periodic() {
-                // Before any button or drive command runs in this loop. Never during an auto: it drives
-                // on the heading it set itself. getAutonomousCommand() does it before the auto starts.
-                if (!RobotState.isAutonomousEnabled()) {
-                    updateStartHeading();
-                }
-                visionConfirmation.checkForReset(Timer.getTimestamp());
-            }
-        };
+        Scheduler.getDefault().addPeriodic(this::everyLoopBeforeTheDrive);
 
         List<CameraConfig> cameras = VisionConstants.allCameras();
         VisionIO[] cameraIOs = new VisionIO[cameras.size()];
@@ -184,23 +177,38 @@ public class RobotContainer implements RobotBody {
                 VisionConstants.FIELD.getFieldWidth(),
                 AllianceFlipUtil.Symmetry.ROTATIONAL);
 
-        AutoSetup.configurePathPlanner(drive);
-        autoChooser = AutoSetup.buildAutoChooser("Auto Choices");
+        paths =
+                AutoSetup.configureBLine(
+                        drive,
+                        DriveConstants.PATH_TRANSLATION_KP,
+                        DriveConstants.PATH_ROTATION_KP,
+                        DriveConstants.PATH_CROSS_TRACK_KP);
         addTestRoutines();
+        Tunables.publish("Auto Choices", autoChooser);
 
         holdHeading =
-                Commands.defer(
-                        () -> {
-                            Rotation2d heading = DriveCommands.snap45(drive.getRotation());
-                            return DriveCommands.joystickDriveAtAngle(
-                                    drive,
-                                    DriveConstants.TELEOP,
-                                    () -> -driver.getLeftY(),
-                                    () -> -driver.getLeftX(),
-                                    () -> heading);
-                        },
-                        java.util.Set.of(drive));
+                drive.run(
+                                co -> {
+                                    Rotation2d heading = DriveCommands.snap45(drive.getRotation());
+                                    co.await(
+                                            DriveCommands.joystickDriveAtAngle(
+                                                    drive,
+                                                    DriveConstants.TELEOP,
+                                                    () -> -driver.getLeftY(),
+                                                    () -> -driver.getLeftX(),
+                                                    () -> heading));
+                                })
+                        .named("Hold Nearest 45");
         configureBindings();
+    }
+
+    private void everyLoopBeforeTheDrive() {
+        // Before any button or drive command runs in this loop. Never during an auto: it drives on the
+        // heading it set itself. getAutonomousCommand() does it before the auto starts.
+        if (!RobotState.isAutonomousEnabled()) {
+            updateStartHeading();
+        }
+        visionConfirmation.checkForReset(Timer.getTimestamp());
     }
 
     private static boolean isLimelight(int cameraIndex) {
@@ -208,16 +216,15 @@ public class RobotContainer implements RobotBody {
                 && cameraIndex == VisionConstants.PHOTON_CAMERAS.size();
     }
 
-    /** Characterization and test routines, next to the PathPlanner autos in the chooser. */
+    /** Characterization and test routines, in the chooser. */
     private void addTestRoutines() {
-        // Starter autos (see TestAutos). The plain PathPlanner versions are in the chooser too.
+        // Starter autos (see TestAutos).
         autoChooser.add("Test - Drive Forward (timed, no path)", TestAutos.driveForwardTimed(drive));
+        autoChooser.add("Test - Drive Forward 2m", TestAutos.followOnce(paths, "Forward 2m"));
+        autoChooser.add("Test - Out and Back (return check)", TestAutos.outAndBack(drive, paths));
+        autoChooser.add("Test - S Curve", TestAutos.followOnce(paths, "S Curve"));
         autoChooser.add(
-                "Test - Out and Back (return check)",
-                TestAutos.returnToStartCheck(drive, "Test - Out and Back"));
-        autoChooser.add(
-                "Test - S Curve and Back (return check)",
-                TestAutos.returnToStartCheck(drive, "Test - S Curve and Back"));
+                "Test - S Curve and Back (return check)", TestAutos.sCurveAndBack(drive, paths));
 
         // Characterization and SysId only belong on the chooser while tuning mode is on.
         if (Constants.tuningMode) {
@@ -249,12 +256,17 @@ public class RobotContainer implements RobotBody {
         // A (hold): keep driving, but hold the heading snapped to the nearest 45 degrees.
         driver.a().whileTrue(holdHeading);
 
-        // B (hold): lock the wheels in an X.
-        driver.b().whileTrue(Commands.run(drive::stopWithX, drive));
+        // B (hold): lock the wheels in an X. While B is held, A, X and Menu do nothing: any of them
+        // would end the lock, and the sticks would drive with B still held.
+        driver.b()
+                .whileTrue(
+                        drive.runRepeatedly(drive::stopWithX)
+                                .withPriority(Command.DEFAULT_PRIORITY + 1)
+                                .named("X Lock"));
 
         // X (hold): drive to 1 m in front of the closest AprilTag. Good for checking vision
         // accuracy: the robot should stop square to the tag at the same spot every time.
-        // Latch the target on press. The proxy only takes the drive when a valid target exists.
+        // Latch the target on press. The command only takes the drive when a valid target exists.
         // The guard also cancels the command if a practice tag map trips the field interlock.
         // With no recent camera confirmation of the robot's position, X does nothing.
         tagMapInterlock
@@ -271,29 +283,42 @@ public class RobotContainer implements RobotBody {
         // logged under Vision/TransformCheck.
         driver.view()
                 .onTrue(
-                        Commands.defer(
-                                () ->
-                                        vision.transformCheckCommand(
-                                                (int) checkCamera.get(),
-                                                (int) checkTagId.get(),
-                                                () ->
-                                                        new Pose2d(
-                                                                checkRobotX.get(),
-                                                                checkRobotY.get(),
-                                                                Rotation2d.fromDegrees(checkRobotDeg.get()))),
-                                java.util.Set.of(vision)));
+                        // Requires nothing, so it works while disabled, when the robot stands still.
+                        Command.noRequirements(
+                                        co ->
+                                                co.await(
+                                                        vision.transformCheckCommand(
+                                                                (int) checkCamera.get(),
+                                                                (int) checkTagId.get(),
+                                                                () ->
+                                                                        new Pose2d(
+                                                                                checkRobotX.get(),
+                                                                                checkRobotY.get(),
+                                                                                Rotation2d.fromDegrees(checkRobotDeg.get())))))
+                                .named("Camera Mount Check"));
 
         // Menu (Start): reset the heading so the robot's front faces away from our driver station.
+        // Enabled, it takes the drive, which ends whatever was driving: a drive to a tag would go on to
+        // a target that is wrong in the new heading. A command that requires the drive cannot start
+        // while disabled, and there is nothing to end then.
+        Command takeTheDrive = drive.run(co -> resetHeading()).named("Reset Heading, Enabled");
         driver.menu()
                 .onTrue(
-                        Commands.runOnce(
-                                        () -> {
-                                            Optional<Alliance> alliance = MatchState.getAlliance();
-                                            startHeading.setByDriver(alliance);
-                                            faceAwayFromDrivers(alliance);
-                                        },
-                                        drive)
-                                .ignoringDisable(true));
+                        Command.noRequirements(
+                                        co -> {
+                                            if (RobotState.isEnabled()) {
+                                                co.await(takeTheDrive);
+                                            } else {
+                                                resetHeading();
+                                            }
+                                        })
+                                .named("Reset Heading"));
+    }
+
+    private void resetHeading() {
+        Optional<Alliance> alliance = MatchState.getAlliance();
+        startHeading.setByDriver(alliance);
+        faceAwayFromDrivers(alliance);
     }
 
     /** Corrects the heading for our alliance when it has to (see {@link StartHeading}). */
@@ -308,7 +333,7 @@ public class RobotContainer implements RobotBody {
             case FACE_AWAY -> faceAwayFromDrivers(alliance);
             case TURN_AROUND -> {
                 setHeading(drive.getRotation().plus(Rotation2d.PI));
-                holdHeading.cancel(); // it would spin the robot to the old heading; press A again
+                Scheduler.getDefault().cancel(holdHeading); // it would spin the robot to the old heading; press A again
             }
             case NONE -> {}
         }
@@ -319,8 +344,7 @@ public class RobotContainer implements RobotBody {
      * Driver Station can change it between two reads in the same loop.
      */
     private void faceAwayFromDrivers(Optional<Alliance> alliance) {
-        boolean red = alliance.orElse(Alliance.BLUE) == Alliance.RED;
-        setHeading(AllianceFlipUtil.apply(Rotation2d.ZERO, red));
+        setHeading(FieldFrame.CURRENT.awayFromDrivers(alliance.orElse(Alliance.BLUE)));
     }
 
     /** Sets the heading; X and Y stay. */
@@ -385,11 +409,16 @@ public class RobotContainer implements RobotBody {
     @Override
     public Command getAutonomousCommand() {
         updateStartHeading();
-        return autoChooser.get();
+        return autoChooser.getSelected();
     }
 
     public SwerveDrive getDrive() {
         return drive;
+    }
+
+    /** Builds path-following commands from BLine path files. */
+    public BLineFollower getPaths() {
+        return paths;
     }
 
     public Vision getVision() {

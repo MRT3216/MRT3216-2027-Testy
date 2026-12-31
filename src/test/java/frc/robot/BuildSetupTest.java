@@ -86,6 +86,7 @@ class BuildSetupTest {
         assertTrue(result.output().contains(layout.getFileName().toString()), result.output());
     }
 
+    /** WPILib's own message, on a project set up like ours. */
     @Test
     void simulateJavaFailsAndPointsToRun() throws Exception {
         checkOutLib();
@@ -93,28 +94,7 @@ class BuildSetupTest {
         Result result = gradle("simulateJava");
 
         assertNotEquals(0, result.exitCode(), result.output());
-        assertTrue(result.output().contains("Use ./gradlew run instead"), result.output());
-    }
-
-    /** WPILib alpha 8 lists its own simulateJava task. Ours must give way, not break the build. */
-    @Test
-    void aSimulateJavaTaskFromAPluginIsKept() throws Exception {
-        checkOutLib();
-        Path buildFile = copy.resolve("build.gradle");
-        String build = Files.readString(buildFile);
-        String afterPlugins = "def ROBOT_MAIN_CLASS";
-        assertTrue(build.contains(afterPlugins), "build.gradle no longer has: " + afterPlugins);
-        Files.writeString(
-                buildFile,
-                build.replace(
-                        afterPlugins,
-                        "tasks.register('simulateJava') { doLast { println 'task from the plugin' } }\n"
-                                + afterPlugins));
-
-        Result result = gradle("simulateJava");
-
-        assertEquals(0, result.exitCode(), result.output());
-        assertTrue(result.output().contains("task from the plugin"), result.output());
+        assertTrue(result.output().contains("Use run instead"), result.output());
     }
 
     private void checkOutLib() throws IOException {
@@ -127,6 +107,7 @@ class BuildSetupTest {
             }
         }
         copyIntoProject("lib/vendordeps");
+        copyIntoProject("lib/betalibs");
         Files.createDirectories(copy.resolve("lib/src/main/java"));
         Files.createDirectories(copy.resolve("lib/src/portable/java"));
     }

@@ -123,8 +123,8 @@ class DashboardLayoutTest {
                     setting + " differs between the maps");
         }
         assertEquals(
-                "wall_blue",
+                "center",
                 maps.get(0).properties().get("coordinate_system"),
-                "this code measures from the blue corner");
+                "this code measures from the field center");
     }
 }

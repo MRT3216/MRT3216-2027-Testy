@@ -5,14 +5,10 @@ package frc.robot.vision;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import frc.robot.constants.VisionConstants;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.PrintStream;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -32,18 +28,10 @@ import org.wpilib.math.geometry.Rotation3d;
 class OfficialFieldTest {
     private static final Path DEPLOY = Path.of("src/main/deploy");
     private static final Fields BUILT_IN = Fields.FRC_2026_REBUILT_WELDED;
-    private static final Field CORNER = Field.loadField(BUILT_IN);
+    private static final Field WELDED = Field.loadField(BUILT_IN);
     private static final int TAGS = 32;
     private static final double LENGTH = 16.541;
     private static final double WIDTH = 8.069;
-
-    /** Two tags of the 2026 welded field, copied from the file WPILib 2027.1-1.0 beta ships. */
-    private static final FieldTag BETA_TAG_1 =
-            new FieldTag(1, new Pose3d(-3.6074798, -3.3902756, 0.889, Rotation3d.ZERO));
-
-    private static final FieldTag BETA_TAG_2 =
-            new FieldTag(
-                    2, new Pose3d(-3.6449194, -0.60354, 1.12395, new Rotation3d(0, 0, -Math.PI / 2)));
 
     private static final String PRACTICE_MAP = "practice-example.json";
 
@@ -60,11 +48,11 @@ class OfficialFieldTest {
         return new Field("Test", "2027", "Test", null, LENGTH, WIDTH, "frc", tags);
     }
 
-    /** The built-in field the way newer WPILib stores it: measured from the center, blue at +X. */
-    private static Field centered() {
+    /** The built-in field the way WPILib stored it up to 2027 alpha 8: from the blue corner. */
+    private static Field fromBlueCorner() {
         Rotation3d halfTurn = new Rotation3d(0, 0, Math.PI);
         return field(
-                CORNER.getTags().stream()
+                WELDED.getTags().stream()
                         .map(
                                 tag ->
                                         new FieldTag(
@@ -82,7 +70,7 @@ class OfficialFieldTest {
     }
 
     private OfficialField load(String name) {
-        return load(name, OfficialField.fingerprint(CORNER));
+        return load(name, OfficialField.fingerprint(WELDED));
     }
 
     private OfficialField load(String name, String fingerprint) {
@@ -93,10 +81,10 @@ class OfficialFieldTest {
         OfficialField official = load(name);
         String error = official.loadError().orElse("no error");
         assertTrue(error.contains(name) && error.contains(reason), error);
-        assertEquals(CORNER, official.field(), "falls back to the built-in field");
+        assertEquals(WELDED, official.field(), "falls back to the built-in field");
         // Vision and drive-to-tag stay off, on and off the field, even with a good practice map.
         assertTrue(
-                TagMap.load(PRACTICE_MAP, deploy, CORNER, "official").practice(),
+                TagMap.load(PRACTICE_MAP, deploy, WELDED, "official").practice(),
                 "test setup: the practice map next to the official file is good");
         for (String practice : List.of("", PRACTICE_MAP)) {
             TagMap map = TagMap.load(practice, deploy, official);
@@ -104,13 +92,6 @@ class OfficialFieldTest {
             assertTrue(map.fusionBlocked(true));
             assertEquals(official.loadError(), map.loadError());
         }
-    }
-
-    private static void assertSamePose(Pose3d expected, Pose3d actual, String what) {
-        assertEquals(0, expected.getTranslation().getDistance(actual.getTranslation()), 1e-6, what);
-        // Sine of half the angle: a full turn (the same rotation) counts as no difference.
-        double angle = expected.getRotation().relativeTo(actual.getRotation()).getAngle();
-        assertEquals(0, Math.sin(angle / 2), 1e-6, what);
     }
 
     /** The field this code runs with: the check to rely on when switching to a new season. */
@@ -122,7 +103,7 @@ class OfficialFieldTest {
         double tolerance = OfficialField.SIZE_TOLERANCE_METERS;
         assertEquals(VisionConstants.OFFICIAL_LENGTH_METERS, field.getFieldLength(), tolerance);
         assertEquals(VisionConstants.OFFICIAL_WIDTH_METERS, field.getFieldWidth(), tolerance);
-        assertEquals(OfficialField.Origin.BLUE_CORNER, OfficialField.originOf(field));
+        assertEquals(OfficialField.Origin.FIELD_CENTER, OfficialField.originOf(field));
     }
 
     @Test
@@ -138,15 +119,15 @@ class OfficialFieldTest {
                         LENGTH,
                         WIDTH,
                         "");
-        assertEquals(CORNER, official.field());
-        assertEquals(CORNER.getName(), official.name());
+        assertEquals(WELDED, official.field());
+        assertEquals(WELDED.getName(), official.name());
         assertTrue(official.loadError().isEmpty());
     }
 
     @Test
     void officialFileIsTrustedOnARealField() throws IOException {
         // Tag 1 a little higher than in the built-in field, so the two can't be mixed up.
-        List<FieldTag> tags = new ArrayList<>(CORNER.getTags());
+        List<FieldTag> tags = new ArrayList<>(WELDED.getTags());
         tags.replaceAll(tag -> tag.getID() == 1 ? new FieldTag(1, raised(tag.getPose())) : tag);
         Field expected = field(tags);
         save("official-test.json", expected);
@@ -174,7 +155,7 @@ class OfficialFieldTest {
     /** Two swapped IDs pass every other check, and would put the robot in the wrong place. */
     @Test
     void aFileThatIsNotTheReviewedOneIsRefused() throws IOException {
-        List<FieldTag> swapped = new ArrayList<>(CORNER.getTags());
+        List<FieldTag> swapped = new ArrayList<>(WELDED.getTags());
         swapped.replaceAll(
                 tag ->
                         switch (tag.getID()) {
@@ -185,22 +166,22 @@ class OfficialFieldTest {
         save("official-swapped.json", field(swapped));
         assertRefused("official-swapped.json", "its fingerprint is");
 
-        List<FieldTag> moved = new ArrayList<>(CORNER.getTags());
+        List<FieldTag> moved = new ArrayList<>(WELDED.getTags());
         moved.replaceAll(tag -> tag.getID() == 1 ? new FieldTag(1, raised(tag.getPose())) : tag);
         save("official-moved.json", field(moved));
         assertRefused("official-moved.json", "its fingerprint is");
 
         // Forgetting to set the fingerprint also keeps vision off.
-        save("official-unset.json", CORNER);
+        save("official-unset.json", WELDED);
         String error = load("official-unset.json", "").loadError().orElse("no error");
-        assertTrue(error.contains(OfficialField.fingerprint(CORNER)), error);
+        assertTrue(error.contains(OfficialField.fingerprint(WELDED)), error);
     }
 
     @Test
     void theFingerprintIgnoresTagOrder() {
-        List<FieldTag> reversed = new ArrayList<>(CORNER.getTags());
+        List<FieldTag> reversed = new ArrayList<>(WELDED.getTags());
         Collections.reverse(reversed);
-        assertEquals(OfficialField.fingerprint(CORNER), OfficialField.fingerprint(field(reversed)));
+        assertEquals(OfficialField.fingerprint(WELDED), OfficialField.fingerprint(field(reversed)));
     }
 
     /** A file does not keep the sign of a zero, so it must not count. */
@@ -237,16 +218,15 @@ class OfficialFieldTest {
     /** Some computers write 1,5 for 1.5. The fingerprint and the messages must not change. */
     @Test
     void aDecimalCommaComputerGivesTheSameResults() throws IOException {
-        String expected = OfficialField.fingerprint(CORNER);
+        String expected = OfficialField.fingerprint(WELDED);
         Locale before = Locale.getDefault();
         try {
             Locale.setDefault(Locale.GERMANY);
-            assertEquals(expected, OfficialField.fingerprint(CORNER));
+            assertEquals(expected, OfficialField.fingerprint(WELDED));
             save("official-andymark.json", Field.loadField(Fields.FRC_2026_REBUILT_ANDY_MARK));
             assertRefused("official-andymark.json", "expected 16.541 x 8.069 m");
             saveWithTag1("official-low.json", "-0.889", quaternionJson(0, 0, 0, 1));
             assertRefused("official-low.json", "tag 1 is at a height of -0.889 m");
-            theConverterWritesAFileTheRobotAccepts();
         } finally {
             Locale.setDefault(before);
         }
@@ -254,7 +234,7 @@ class OfficialFieldTest {
 
     @Test
     void wrongFilesAreRefused() throws IOException {
-        List<FieldTag> tags = CORNER.getTags();
+        List<FieldTag> tags = WELDED.getTags();
         save("official-few.json", field(tags.subList(0, 31)));
         assertRefused("official-few.json", "31 tags, expected 32");
 
@@ -267,8 +247,8 @@ class OfficialFieldTest {
         save("official-andymark.json", Field.loadField(Fields.FRC_2026_REBUILT_ANDY_MARK));
         assertRefused("official-andymark.json", "expected 16.541 x 8.069 m");
 
-        save("official-centered.json", centered());
-        assertRefused("official-centered.json", "convertField");
+        save("official-corner.json", fromBlueCorner());
+        assertRefused("official-corner.json", "measured from the corner");
 
         Files.writeString(deploy.resolve(TagMap.FOLDER).resolve("official-broken.json"), "{ not json");
         assertRefused("official-broken.json", "could not load it");
@@ -277,9 +257,9 @@ class OfficialFieldTest {
 
     /** The built-in field with tag 1 moved to a new height and rotation, written as JSON text. */
     private void saveWithTag1(String name, String z, String quaternion) throws IOException {
-        Pose3d pose = CORNER.getTagPose(1).orElseThrow();
+        Pose3d pose = WELDED.getTagPose(1).orElseThrow();
         String rest =
-                CORNER.getTags().stream()
+                WELDED.getTags().stream()
                         .filter(tag -> tag.getID() != 1)
                         .map(
                                 tag -> {
@@ -312,7 +292,7 @@ class OfficialFieldTest {
 
     @Test
     void impossibleTagPosesAreRefused() throws IOException {
-        String facingBlue = quaternionJson(0, 0, 0, 1);
+        String facingBlue = quaternionJson(1, 0, 0, 0);
         saveWithTag1("official-good.json", "0.889", facingBlue);
         assertEquals("", load("official-good.json").loadError().orElse(""), "test setup");
 
@@ -329,7 +309,7 @@ class OfficialFieldTest {
 
     @Test
     void onlyAnOfficialFileNameIsAccepted() throws IOException {
-        save("shop.json", CORNER); // a practice map of a full field would pass every other check
+        save("shop.json", WELDED); // a practice map of a full field would pass every other check
         for (String name :
                 List.of("shop.json", "practice-shop.json", "../official-x.json", "official-/../x.json")) {
             assertRefused(name, "must start with official-");
@@ -340,70 +320,14 @@ class OfficialFieldTest {
     void findsTheOrigin() {
         for (Fields builtIn : List.of(BUILT_IN, Fields.FRC_2026_REBUILT_ANDY_MARK)) {
             assertEquals(
-                    OfficialField.Origin.BLUE_CORNER, OfficialField.originOf(Field.loadField(builtIn)));
+                    OfficialField.Origin.FIELD_CENTER, OfficialField.originOf(Field.loadField(builtIn)));
         }
-        assertEquals(OfficialField.Origin.FIELD_CENTER, OfficialField.originOf(centered()));
+        assertEquals(OfficialField.Origin.BLUE_CORNER, OfficialField.originOf(fromBlueCorner()));
         assertEquals(OfficialField.Origin.UNKNOWN, OfficialField.originOf(field(List.of())));
-        // One tag near the middle of the blue half fits both.
+        // One tag near the middle of the field fits both.
         assertEquals(
                 OfficialField.Origin.UNKNOWN,
                 OfficialField.originOf(
                         field(List.of(new FieldTag(1, new Pose3d(3, 2, 1, Rotation3d.ZERO))))));
-    }
-
-    @Test
-    void convertsWpilibsCenteredTagsToOurs() {
-        Field converted = OfficialField.toBlueCorner(field(List.of(BETA_TAG_1, BETA_TAG_2)));
-        for (int id : List.of(1, 2)) {
-            assertSamePose(
-                    CORNER.getTagPose(id).orElseThrow(),
-                    converted.getTagPose(id).orElseThrow(),
-                    "tag " + id);
-        }
-    }
-
-    @Test
-    void convertsTiltedTags() {
-        // On the blue wall, 1 m to the right of center for its driver, looking up at 30 degrees.
-        // Centered: facing red is yaw 180. From the corner: facing red is yaw 0, same tilt.
-        double up = Math.toRadians(-30);
-        Pose3d centered = new Pose3d(LENGTH / 2, 1, 1, new Rotation3d(0, up, Math.PI));
-        Field converted = OfficialField.toBlueCorner(field(List.of(new FieldTag(3, centered), BETA_TAG_1)));
-        assertSamePose(
-                new Pose3d(0, WIDTH / 2 - 1, 1, new Rotation3d(0, up, 0)),
-                converted.getTagPose(3).orElseThrow(),
-                "tilted tag");
-    }
-
-    @Test
-    void theConverterWritesAFileTheRobotAccepts() throws IOException {
-        Path in = deploy.resolve("wpilib.json");
-        centered().serialize(in);
-        Path out = deploy.resolve(TagMap.FOLDER).resolve("official-converted.json");
-        String[] args = {in.toString(), out.toString()};
-        // Use the fingerprint it prints, as the person switching the field does.
-        ByteArrayOutputStream printed = new ByteArrayOutputStream();
-        PrintStream screen = System.out;
-        try {
-            System.setOut(new PrintStream(printed, true, StandardCharsets.UTF_8));
-            OfficialField.main(args);
-        } finally {
-            System.setOut(screen);
-        }
-        String text = printed.toString(StandardCharsets.UTF_8);
-        assertTrue(text.contains("field 16.541 x 8.069 m"), text);
-        String fingerprint = text.substring(text.indexOf("Fingerprint: ") + 13).strip();
-        OfficialField official = load("official-converted.json", fingerprint);
-        assertEquals("", official.loadError().orElse(""));
-        for (FieldTag tag : CORNER.getTags()) {
-            assertSamePose(
-                    tag.getPose(),
-                    official.field().getTagPose(tag.getID()).orElseThrow(),
-                    "tag " + tag.getID());
-        }
-        assertThrows(IllegalArgumentException.class, () -> OfficialField.main(args), "file exists");
-        // Converting twice would turn the field around, so it is refused.
-        String[] again = {out.toString(), deploy.resolve("again.json").toString()};
-        assertThrows(IllegalArgumentException.class, () -> OfficialField.main(again));
     }
 }

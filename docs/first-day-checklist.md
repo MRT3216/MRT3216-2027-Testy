@@ -1,5 +1,8 @@
 # Testy first SystemCore day: printable checklist
 
+> **This is the WPILib beta branch.** For versions, firmware and images, [beta-switch.md](beta-switch.md) is
+> right. Lines here that name firmware 26.70 are for the current versions (`main`).
+
 Print this and keep it at the robot. It is the short form of issue #28 and of phases 0 to 3 of the
 [first-day test plan](first-day-test-plan.md), which has the full steps and pass criteria. Read the
 Lib's [SystemCore notes](https://github.com/MRT3216/MRT3216-Lib/blob/main/docs/systemcore-notes.md)
@@ -59,7 +62,7 @@ If the swerve ever moves off the CANivore onto a SystemCore CAN port: CAN FD off
 After every deploy or code restart, wait 10 seconds before anyone enables. If a motor keeps going,
 disable, restart the code and wait 10 seconds again.
 
-- [ ] SystemCore image version: ________ (needs 14; if not, don't update: stop and tell Daniel)
+- [ ] SystemCore image version: ________ (needs 2027.1; see [beta-switch.md](beta-switch.md))
 - [ ] `./gradlew build` passes, then WPILib: Deploy; console shows `Robot program starting`.
 - [ ] Driver Station: communications, code and joystick all green; voltage close to the tester.
 - [ ] AdvantageScope metadata: `GitSHA` matches and `GitDirty` says `All changes committed`.
@@ -71,6 +74,8 @@ disable, restart the code and wait 10 seconds again.
 ## 4. CAN devices (Phoenix Tuner X, `Drivetrain` CANivore)
 
 - [ ] 13 devices: 8 TalonFX, 4 CANcoder, 1 Pigeon 2.
+- [ ] **Which steps?** On the WPILib beta, follow [beta-switch.md](beta-switch.md) (firmware 27.0.x) and skip the
+  next three lines. They are for the current versions (`main`).
 - [ ] Firmware on all 13: ________ and on the CANivore: ________ (needs 26.70; if so, change nothing)
 - [ ] Tuesday, Dec 29 only: any that are older may be updated to 26.70 in Tuner X, robot disabled. Pick
   26.70 by hand, **never 27**. Don't cut the power. New versions: ________
@@ -79,10 +84,10 @@ disable, restart the code and wait 10 seconds again.
 
 | Corner | Log key | Drive | Steer | CANcoder | ✓ |
 | --- | --- | --- | --- | --- | --- |
-| Front left | `Drive/Module0` | 3 | 1 | 2 | [ ] |
-| Front right | `Drive/Module1` | 6 | 4 | 5 | [ ] |
-| Back left | `Drive/Module2` | 9 | 7 | 8 | [ ] |
-| Back right | `Drive/Module3` | 12 | 10 | 11 | [ ] |
+| Front left | `Drive/Module0` | 11 | 12 | 13 | [ ] |
+| Front right | `Drive/Module1` | 21 | 22 | 23 | [ ] |
+| Back left | `Drive/Module2` | 41 | 42 | 43 | [ ] |
+| Back right | `Drive/Module3` | 31 | 32 | 33 | [ ] |
 
 - [ ] Every `connected` input true for 5 minutes; no "disconnected" alerts. CANivore use: ____ % (under 70)
 
@@ -92,8 +97,8 @@ disable, restart the code and wait 10 seconds again.
   the Tuner X generator. FL ______ FR ______ BL ______ BR ______
 - [ ] Wheels straight: every `turnPosition` reads 0° ± 2°.
 - [ ] **After every code start or restart, before anyone touches the stick:** point the robot away from
-  the drivers, wait for the alliance to show, then press Menu (Start). It resets heading to 0° facing
-  away from the driver station. Until then, stick forward can drive it toward you.
+  the drivers, wait for the alliance to show, then press Menu (Start). Facing away from the
+  driver station, the heading then reads 180° on blue and 0° on red. Until then, stick forward can drive it toward you.
 - [ ] Stick forward, left and twist left: every wheel points and rolls the right way.
 - [ ] Steer-to-drive coupling: steer each module two turns in Tuner X; `drivePositionRad` moves
   under 0.5 rad per turn. Right side flat too? Yes / No (coupling 3.57, `TunerConstants.java:88`)
