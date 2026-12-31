@@ -65,6 +65,21 @@ Tuner X cannot always see devices before a robot program runs. If the list is em
 4. Compare every ID, name and license with the photo. The code needs a Pro license for 2027 on the CANivore or
    the devices. The robot reports a missing one on the Driver Station.
 
+### New CAN IDs
+
+The code expects these IDs since December 30, 2026. Go by the corner a module is on now. The Pigeon stays 14.
+
+| Corner | Drive | Steer | CANcoder |
+|---|---|---|---|
+| Back right (first) | 31 | 32 | 33 |
+| Front left | 11 | 12 | 13 |
+| Front right | 21 | 22 | 23 |
+| Back left | 41 | 42 | 43 |
+
+- **Robot code stopped, robot disabled.** Do the back right corner first: its old drive motor was 12, now the front
+  left steering motor. With half the IDs changed, the code would steer with a drive motor.
+- Blink each device in Tuner X before changing it, and check that the right corner blinks.
+
 ## 5. First start, on blocks, disabled
 
 1. In **WPILib 2027 beta** VS Code, on the branch: `./gradlew build`, then WPILib: Deploy Robot Code.
@@ -75,7 +90,8 @@ Tuner X cannot always see devices before a robot program runs. If the list is em
 3. The Driver Station is green, the CANivore's 13 devices answer, and no alert is on except for the unplugged cameras
    and the serial number.
 4. Turn each wheel by hand: `Drive/Module0` to `3` follow. Point all wheels straight ahead: the four angles are close to 0.
-   If not, stop. Don't change the offsets.
+   If not, stop and send Claude the four numbers. Two modules may have traded corners since the offsets in the code
+   were measured, so expect to redo them (`first-day-test-plan.md`, phase 3a). No enable until all four are close to 0.
 5. Leave it disabled for 5 minutes. No restart, and the loop stays under 20 ms.
 
 ## 6. First drive (another day, after Daniel's yes)
