@@ -79,10 +79,10 @@ disable, restart the code and wait 10 seconds again.
 
 | Corner | Log key | Drive | Steer | CANcoder | ✓ |
 | --- | --- | --- | --- | --- | --- |
-| Front left | `Drive/Module0` | 3 | 1 | 2 | [ ] |
-| Front right | `Drive/Module1` | 6 | 4 | 5 | [ ] |
-| Back left | `Drive/Module2` | 9 | 7 | 8 | [ ] |
-| Back right | `Drive/Module3` | 12 | 10 | 11 | [ ] |
+| Front left | `Drive/Module0` | 11 | 12 | 13 | [ ] |
+| Front right | `Drive/Module1` | 21 | 22 | 23 | [ ] |
+| Back left | `Drive/Module2` | 41 | 42 | 43 | [ ] |
+| Back right | `Drive/Module3` | 31 | 32 | 33 | [ ] |
 
 - [ ] Every `connected` input true for 5 minutes; no "disconnected" alerts. CANivore use: ____ % (under 70)
 
