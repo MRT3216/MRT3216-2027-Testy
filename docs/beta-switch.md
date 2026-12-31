@@ -1,7 +1,7 @@
 # Switching Testy to the WPILib 2027 beta
 
-Daniel said yes on December 30, 2026 to steps 1 to 5: the switch and a **disabled** start. **Enabling (step 6) waits for
-his next yes.** It takes the robot from WPILib alpha 7 to the 2027.1-1 beta, on the branch
+Daniel said yes on December 30, 2026 to steps 1 to 5: the switch and a **disabled** start. Later that day he said
+yes to the first enable **on blocks only**, once everything in step 5 checks out. **The floor waits for his next yes.** It takes the robot from WPILib alpha 7 to the 2027.1-1 beta, on the branch
 `claude/project-thread-jrnd0r`. `main` stays on alpha 7. This code has run only in simulation, on blue and red.
 Versions checked again on December 30, 2026.
 
@@ -62,8 +62,8 @@ Tuner X cannot always see devices before a robot program runs. If the list is em
 1. In Tuner X Preview, open the `Drivetrain` CANivore. 13 devices must show.
 2. **CANivore first:** the newest version offered for it.
 3. Then choose **2027** as the firmware year and update the 13 devices to 27.0.x. Don't cut the power.
-4. Compare every ID, name and license with the photo. The code needs a Pro license for 2027 on the CANivore or
-   the devices. The robot reports a missing one on the Driver Station.
+4. Compare every ID, name and license with the photo. A Pro license is not needed. Without one the motors run
+   without FOC, so they are weaker, and the Driver Station shows an alert for each.
 
 ### New CAN IDs
 
@@ -87,14 +87,14 @@ The code expects these IDs since December 30, 2026. Go by the corner a module is
    fault as 26.70: a motor whose command changes about 3 seconds after the start can keep its old command.
    **If a motor keeps going when it should have stopped, disable at once.** Restart the code, wait 10 seconds and
    only then enable. Enabling again without a restart can start the motor again.
-3. The Driver Station is green, the CANivore's 13 devices answer, and no alert is on except for the unplugged cameras
-   and the serial number.
+3. The Driver Station is green, the CANivore's 13 devices answer, and no alert is on except for the unplugged cameras,
+   the serial number and missing Pro licenses.
 4. Turn each wheel by hand: `Drive/Module0` to `3` follow. Point all wheels straight ahead: the four angles are close to 0.
    If not, stop and send Claude the four numbers. Two modules may have traded corners since the offsets in the code
    were measured, so expect to redo them (`first-day-test-plan.md`, phase 3a). No enable until all four are close to 0.
 5. Leave it disabled for 5 minutes. No restart, and the loop stays under 20 ms.
 
-## 6. First drive (another day, after Daniel's yes)
+## 6. First drive (on blocks; the floor after Daniel's yes)
 
 The field's zero moved: it was the blue corner and is now the center, with X toward the blue wall. A wrong
 direction does not show as a build error, so check it by eye. **After every start of the code, point the robot
@@ -146,10 +146,22 @@ Not tried, and no source promises that it works.
 
 1. Unplug the Orange Pis. Put 26.1 back on the 13 devices, the version they had. `main` needs 26.70, which Tuner X
    does not offer (December 30), so `main` is not known to drive after this until 26.70 is found.
-2. Put image beta17 back with the `.llupdate`. If the web page refuses it, use the `.zip` with the Limelight Hardware
+2. **Put the old CAN IDs back** in Tuner X, because `main` still expects them. Robot code stopped, robot disabled, and
+   in this order: the front left steering motor must leave 12 before the back right drive motor takes it. Go by the
+   corner a module is on now, and blink each device before changing it. The Pigeon stays 14.
+
+   | Corner | Drive | Steer | CANcoder |
+   |---|---|---|---|
+   | Front left (first) | 3 | 1 | 2 |
+   | Front right | 6 | 4 | 5 |
+   | Back left | 9 | 7 | 8 |
+   | Back right (last) | 12 | 10 | 11 |
+
+   `main` also has the old wheel offsets. If two modules traded corners, it needs the new ones before anyone enables.
+3. Put image beta17 back with the `.llupdate`. If the web page refuses it, use the `.zip` with the Limelight Hardware
    Manager in flash mode. That erases the SystemCore: set team number 3216 again.
-3. Install the old `canivore-usb` package again.
-4. `git switch main`, `git submodule update --init --recursive`, and deploy from **WPILib 2027 alpha 7**, with the alpha 7 Driver Station.
+4. Install the old `canivore-usb` package again.
+5. `git switch main`, `git submodule update --init --recursive`, and deploy from **WPILib 2027 alpha 7**, with the alpha 7 Driver Station.
 
 Allow 1 to 2 hours (a guess). Decide by the middle of the practice.
 
