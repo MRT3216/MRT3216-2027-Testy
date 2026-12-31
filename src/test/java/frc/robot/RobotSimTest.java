@@ -62,6 +62,7 @@ import org.wpilib.simulation.XboxControllerSim;
  *   <li>a tile of the Elastic layout shows a topic the robot does not publish, or of another type,
  *   <li>holding X drives to a tag before a camera has confirmed the robot's position, after a pose
  *       reset or after the cameras stop, or does not drive once they have confirmed it,
+ *   <li>a driver button does not do what {@link DriverControlsSim} expects,
  *   <li>View with a camera or tag number that does not exist throws, or logs no error.
  * </ul>
  *
@@ -236,6 +237,28 @@ class RobotSimTest {
         loops(container, 2);
     }
 
+    /** What the driver's buttons do (see {@link DriverControlsSim}). */
+    private void checkDriverControls(RobotContainer container) throws InterruptedException {
+        DriverControlsSim controls =
+                new DriverControlsSim(container.getDrive(), count -> loops(container, count));
+        Pose2d facingTag = spotFacingATag();
+        DriverControlsSim.PlaceRobot placeInFrontOfTag =
+                () -> {
+                    CommandScheduler.getInstance().schedule(AutoBuilder.resetOdom(facingTag));
+                    loops(container, CONFIRM_LOOPS);
+                };
+        controls.checkButtonsHeldBeforeEnable(placeInFrontOfTag);
+        controls.checkButtonsDuringAuto(placeInFrontOfTag);
+        setCamerasOn(false, container);
+        controls.checkMenuNeedsAHold();
+        controls.checkMenuHeldSinceAuto();
+        controls.checkMenuHeldIntoAuto();
+        controls.checkSticksDoNothingInAuto();
+        setCamerasOn(true, container);
+        controls.checkMenuEndsTheHeldButton(placeInFrontOfTag);
+        controls.checkFirmPushCancelsTheDriveToATag(placeInFrontOfTag);
+    }
+
     /**
      * Presses View with each number typed under /Tuning/TransformCheck. A camera or tag that does
      * not exist must log an error and start nothing; a good pair must start the check.
@@ -363,6 +386,7 @@ class RobotSimTest {
                 loop(container);
             }
             checkXButtonNeedsVision(container);
+            checkDriverControls(container);
 
             DriverStationSim.setRobotMode(RobotMode.AUTONOMOUS);
             DriverStationSim.setEnabled(true);

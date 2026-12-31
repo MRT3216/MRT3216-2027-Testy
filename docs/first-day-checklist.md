@@ -92,8 +92,8 @@ disable, restart the code and wait 10 seconds again.
   the Tuner X generator. FL ______ FR ______ BL ______ BR ______
 - [ ] Wheels straight: every `turnPosition` reads 0° ± 2°.
 - [ ] **After every code start or restart, before anyone touches the stick:** point the robot away from
-  the drivers, wait for the alliance to show, then press Menu (Start). It resets heading to 0° facing
-  away from the driver station. Until then, stick forward can drive it toward you.
+  the drivers, wait for the alliance to show, then hold Menu (Start) for half a second. It resets
+  heading to 0° facing away from the driver station. Until then, stick forward can drive it toward you.
 - [ ] Stick forward, left and twist left: every wheel points and rolls the right way.
 - [ ] Steer-to-drive coupling: steer each module two turns in Tuner X; `drivePositionRad` moves
   under 0.5 rad per turn. Right side flat too? Yes / No (coupling 3.57, `TunerConstants.java:88`)

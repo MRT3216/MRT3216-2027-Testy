@@ -46,6 +46,8 @@ import org.wpilib.simulation.XboxControllerSim;
 class StartHeadingSimTest {
     private static final double LOOP_SECONDS = 0.02;
     private static final int DISABLED_LOOPS = 5;
+    /** Long enough for Menu to reset the heading, together with the loops before it. */
+    private static final int MENU_HOLD_LOOPS = 27;
     private static final int DRIVE_LOOPS = 25;
     private static final double STICK = 0.6;
     /** A pose no camera can confirm: vision poses off the field are rejected. */
@@ -154,6 +156,7 @@ class StartHeadingSimTest {
                     driver.setMenuButton(true); // sets the heading for blue, the alliance is unknown
                     driver.notifyNewData();
                     disabledOn(AllianceStationID.UNKNOWN);
+                    loops(MENU_HOLD_LOOPS);
                     driver.setMenuButton(false);
                     driver.notifyNewData();
                     disabledOn(AllianceStationID.BLUE_1);
@@ -187,6 +190,7 @@ class StartHeadingSimTest {
                     driver.setMenuButton(true);
                     driver.notifyNewData();
                     disabledOn(AllianceStationID.UNKNOWN);
+                    loops(MENU_HOLD_LOOPS);
                     assertEquals(1.0, drive.getRotation().getCos(), 0.01, "Menu set the heading for blue");
                     driver.setMenuButton(false);
                     driver.notifyNewData();
@@ -200,6 +204,7 @@ class StartHeadingSimTest {
                     driver.setMenuButton(true);
                     driver.notifyNewData();
                     enabledOn(AllianceStationID.UNKNOWN);
+                    loops(MENU_HOLD_LOOPS);
                     driver.setMenuButton(false);
                     driver.setRightX(-STICK); // turn away from the start, so only a turn of 180 fits
                     driver.notifyNewData();
@@ -271,6 +276,7 @@ class StartHeadingSimTest {
                     driver.setMenuButton(true);
                     driver.notifyNewData();
                     enabledOn(AllianceStationID.UNKNOWN);
+                    loops(MENU_HOLD_LOOPS);
                     driver.setMenuButton(false);
                     driver.notifyNewData();
                     for (int i = 0; i < DRIVE_LOOPS; i++) {
