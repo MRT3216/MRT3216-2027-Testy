@@ -168,7 +168,10 @@ corner. Robot disabled, on blocks.
 
 **Pass:** 13 devices found, IDs and corners match the table, all `connected` values are true for 5
 minutes, no CAN errors in the Driver Station log, and CANivore utilization is under 70%. If a
-corner is wrong, fix the ID in Tuner X (not in code) so the code matches the 2025 layout.
+corner is wrong, fix the ID in Tuner X (not in code) so the code matches the table. **Stop the robot
+code first**, with the robot disabled, and never give two devices of the same type the same ID: to swap
+two IDs, move one device to an unused ID (such as 60), give the other its number, then finish the first.
+Blink each one, then restart the code and repeat steps 3 and 5.
 
 ## Phase 3: Wheel offsets, inversions and gyro direction (on blocks)
 
