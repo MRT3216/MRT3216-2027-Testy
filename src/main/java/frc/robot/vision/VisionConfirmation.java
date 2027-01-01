@@ -4,6 +4,7 @@
 package frc.robot.vision;
 
 import java.util.Optional;
+import java.util.function.DoubleSupplier;
 import java.util.function.Supplier;
 import org.mrt3216.lib.vision.VisionConsumer;
 import org.wpilib.math.geometry.Pose2d;
@@ -22,7 +23,8 @@ import org.wpilib.math.numbers.N3;
  * Being fused is not enough: each measurement only moves the estimate part of the way, so just after
  * a restart the estimate can still be meters off, and vision never corrects the heading. A vision
  * pose that disagrees throws an earlier confirmation away. That includes a late frame from before a
- * reset, because fusing it has just moved the estimate away from what was confirmed.
+ * reset, because fusing it has just moved the estimate away from what was confirmed. A view that Lib
+ * refuses because its heading disagrees never gets here, so {@link #refusalsFrom} reports it.
  *
  * <p>Resetting the pose (an auto's starting pose, or the heading button) also throws the
  * confirmation away, and only a frame captured after the reset can confirm the new pose. The drive
@@ -40,6 +42,8 @@ public final class VisionConfirmation {
     private double lastConfirmedTimestamp = Double.NaN;
     /** When the pose was last seen to be reset. */
     private double lastResetTimestamp = Double.NEGATIVE_INFINITY;
+    /** Capture time of the newest view Lib refused for the heading. */
+    private DoubleSupplier lastRefusal = () -> Double.NEGATIVE_INFINITY;
 
     /**
      * @param drive where the vision poses go
@@ -61,6 +65,15 @@ public final class VisionConfirmation {
         this.maxAgeSecs = maxAgeSecs;
         this.maxDisagreementMeters = maxDisagreementMeters;
         this.maxHeadingErrorRad = maxHeadingErrorRad;
+    }
+
+    /**
+     * Where to ask when a view was last refused for disagreeing with the heading ({@code
+     * Vision::lastHeadingRefusalSecs}). A refusal as new as the confirming view, or newer, takes the
+     * confirmation away until a later view confirms the pose again.
+     */
+    public void refusalsFrom(DoubleSupplier lastRefusalSecs) {
+        lastRefusal = lastRefusalSecs;
     }
 
     /**
@@ -128,7 +141,9 @@ public final class VisionConfirmation {
 
     /** Seconds since vision last confirmed the pose, or NaN when nothing confirms it. */
     public double ageSecs(double now) {
-        return now - lastConfirmedTimestamp;
+        return lastRefusal.getAsDouble() >= lastConfirmedTimestamp
+                ? Double.NaN
+                : now - lastConfirmedTimestamp;
     }
 
     /** True when vision has confirmed the pose, and recently enough. */

@@ -185,6 +185,7 @@ public class RobotContainer implements RobotBody {
                         VisionConstants.PARAMS,
                         cameras,
                         cameraIOs);
+        visionConfirmation.refusalsFrom(vision::lastHeadingRefusalSecs);
 
         // Alliance flipping always uses the official field size: paths are drawn on the official
         // field, even when a practice tag map is loaded.

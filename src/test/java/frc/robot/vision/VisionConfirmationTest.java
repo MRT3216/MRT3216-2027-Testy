@@ -102,6 +102,23 @@ class VisionConfirmationTest {
         assertTrue(confirmation.isConfirmed(1.1));
     }
 
+    @Test
+    void aViewRefusedForItsHeadingTakesTheConfirmationAway() {
+        double[] refused = {Double.NEGATIVE_INFINITY};
+        confirmation.refusalsFrom(() -> refused[0]);
+        drive.estimate = at(3.0, 2.0);
+        refused[0] = 9.0; // before the confirming view: says nothing about it
+        watched.addVisionMeasurement(at(3.0, 2.0), 10.0, STD_DEVS);
+        assertTrue(confirmation.isConfirmed(10.1));
+
+        refused[0] = 10.2;
+        assertFalse(confirmation.isConfirmed(10.3));
+        assertTrue(Double.isNaN(confirmation.ageSecs(10.3)));
+
+        watched.addVisionMeasurement(at(3.0, 2.0), 10.4, STD_DEVS);
+        assertTrue(confirmation.isConfirmed(10.5), "a later view confirms again");
+    }
+
     /** A loop, in the robot's order: the reset check, odometry (adds to the history), commands. */
     private void loop(double now, Runnable commands) {
         confirmation.checkForReset(now);
