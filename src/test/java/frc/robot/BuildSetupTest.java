@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
-import java.nio.file.DirectoryStream;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -19,6 +18,7 @@ import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Runs the real {@code build.gradle} with Gradle, in a copy of the project, to check the messages a
@@ -86,6 +86,32 @@ class BuildSetupTest {
         assertTrue(result.output().contains(layout.getFileName().toString()), result.output());
     }
 
+    /** Listing the file as an input is not enough: an edit that keeps its name must count too. */
+    @Test
+    void editingADeployFileInPlaceRunsTheTestTaskAgain() throws Exception {
+        checkOutLib();
+        Path layout = copy.resolve("src/main/deploy/apriltags/official-test.json");
+        Files.createDirectories(layout.getParent());
+        Files.writeString(layout, "{}");
+        Path probe = copy.resolve("src/test/java/ProbeTest.java");
+        Files.createDirectories(probe.getParent());
+        Files.writeString(probe, "class ProbeTest {\n    @org.junit.jupiter.api.Test\n    void runs() {}\n}\n");
+
+        Result first = gradle("test");
+        assertEquals(0, first.exitCode(), first.output());
+        // createVersionFile writes the time into a source file, which alone would rerun the tests.
+        Result unchanged = gradle("test", "-x", "createVersionFile");
+        assertEquals(0, unchanged.exitCode(), unchanged.output());
+        assertTrue(unchanged.output().contains("> Task :test UP-TO-DATE"), unchanged.output());
+
+        Files.writeString(layout, "{ }");
+        Result edited = gradle("test", "-x", "createVersionFile");
+
+        assertEquals(0, edited.exitCode(), edited.output());
+        assertTrue(edited.output().contains("> Task :test"), edited.output());
+        assertFalse(edited.output().contains("> Task :test UP-TO-DATE"), edited.output());
+    }
+
     @Test
     void simulateJavaFailsAndPointsToRun() throws Exception {
         checkOutLib();
@@ -120,15 +146,58 @@ class BuildSetupTest {
     private void checkOutLib() throws IOException {
         // Only what Gradle's setup reads: copying all of lib/ on every run would fill the build folder.
         // Every Gradle file, because the lib can start reading one more: its own CI runs this test too.
-        try (DirectoryStream<Path> gradleFiles =
-                Files.newDirectoryStream(PROJECT.resolve("lib"), "*.gradle")) {
-            for (Path file : gradleFiles) {
-                copyIntoProject("lib/" + file.getFileName());
-            }
+        for (Path script : gradleScripts(PROJECT.resolve("lib"))) {
+            copyIntoProject("lib/" + script);
         }
         copyIntoProject("lib/vendordeps");
         Files.createDirectories(copy.resolve("lib/src/main/java"));
         Files.createDirectories(copy.resolve("lib/src/portable/java"));
+    }
+
+    /** Every Gradle script under {@code root}, in any folder, as a path from {@code root}. */
+    private static List<Path> gradleScripts(Path root) throws IOException {
+        List<Path> scripts = new ArrayList<>();
+        Files.walkFileTree(
+                root,
+                new SimpleFileVisitor<>() {
+                    @Override
+                    public FileVisitResult preVisitDirectory(
+                            Path directory, BasicFileAttributes attributes) {
+                        return !directory.equals(root) && SKIP.contains(directory.getFileName().toString())
+                                ? FileVisitResult.SKIP_SUBTREE
+                                : FileVisitResult.CONTINUE;
+                    }
+
+                    @Override
+                    public FileVisitResult visitFile(Path file, BasicFileAttributes attributes) {
+                        String name = file.getFileName().toString();
+                        if (name.endsWith(".gradle") || name.endsWith(".gradle.kts")) {
+                            scripts.add(root.relativize(file));
+                        }
+                        return FileVisitResult.CONTINUE;
+                    }
+                });
+        return scripts;
+    }
+
+    @Test
+    void theCopyTakesGradleScriptsFromEveryFolderOfTheLib(@TempDir Path lib) throws IOException {
+        for (String name :
+                List.of(
+                        "build.gradle",
+                        "gradle/nested.gradle",
+                        "script.gradle.kts",
+                        "build/generated.gradle",
+                        "node_modules/package/other.gradle",
+                        "gradle.properties")) {
+            Path file = lib.resolve(name);
+            Files.createDirectories(file.getParent());
+            Files.writeString(file, "");
+        }
+
+        assertEquals(
+                Set.of(Path.of("build.gradle"), Path.of("gradle/nested.gradle"), Path.of("script.gradle.kts")),
+                Set.copyOf(gradleScripts(lib)));
     }
 
     private void copyIntoProject(String name) throws IOException {
@@ -156,7 +225,7 @@ class BuildSetupTest {
     }
 
     /** Offline: the build running this test has already downloaded everything it needs. */
-    private Result gradle(String task) throws Exception {
+    private Result gradle(String... tasks) throws Exception {
         Path log = copy.resolve("gradle-output.txt");
         List<String> wrapper =
                 WINDOWS
@@ -164,7 +233,9 @@ class BuildSetupTest {
                         : List.of("sh", copy.resolve("gradlew").toString());
         ProcessBuilder builder = new ProcessBuilder(new ArrayList<>(wrapper));
         // The short idle timeout stops the extra Gradle daemon soon after the tests.
-        builder.command().addAll(List.of(task, "--offline", "-Dorg.gradle.daemon.idletimeout=10000"));
+        builder.command().addAll(List.of(tasks));
+        builder.command()
+                .addAll(List.of("--offline", "--console=plain", "-Dorg.gradle.daemon.idletimeout=10000"));
         builder.directory(copy.toFile());
         builder.environment().put("JAVA_HOME", System.getProperty("java.home"));
         builder.redirectErrorStream(true);

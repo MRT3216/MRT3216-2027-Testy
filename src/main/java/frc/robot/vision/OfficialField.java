@@ -175,9 +175,10 @@ public record OfficialField(Field field, String name, Optional<String> loadError
     }
 
     /**
-     * A short code for the field size and every tag's ID, position and rotation, to the micrometer. Any
-     * change, such as two swapped IDs, gives a different code. It is worked out from the values and not the
-     * file's bytes, because Git can change a text file's line endings.
+     * A short code for the field size and every tag's ID, position and rotation. Values are rounded to six
+     * decimals (a micrometer for lengths), so a change of about that size or more, or two swapped IDs,
+     * gives a different code. It is worked out from the values and not the file's bytes, because Git can
+     * change a text file's line endings.
      */
     public static String fingerprint(Field field) {
         StringBuilder text = new StringBuilder();

@@ -4,6 +4,8 @@
 package frc.robot;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.pathplanner.lib.auto.AutoBuilder;
@@ -18,8 +20,11 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.littletonrobotics.junction.Logger;
 import org.mrt3216.lib.drive.SwerveDrive;
 import org.mrt3216.lib.util.GeometryUtil;
+import org.mrt3216.lib.util.LoggedTunableNumber;
+import org.wpilib.command2.Command;
 import org.wpilib.command2.CommandScheduler;
 import org.wpilib.fields.FieldTag;
 import org.wpilib.hardware.hal.AllianceStationID;
@@ -28,6 +33,7 @@ import org.wpilib.hardware.hal.RobotMode;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.kinematics.ChassisVelocities;
+import org.wpilib.networktables.NetworkTableInstance;
 import org.wpilib.simulation.DriverStationSim;
 import org.wpilib.simulation.SimHooks;
 import org.wpilib.simulation.XboxControllerSim;
@@ -41,6 +47,9 @@ import org.wpilib.simulation.XboxControllerSim;
  * position can't show the fault: a pose reset moves the simulated robot too, so a wrong heading
  * looks right there.
  *
+ * <p>The "chosen auto" cases run the whole {@link Robot}: its mode changes and loop, and an auto
+ * picked in the chooser. The others build only {@link RobotContainer} and set the pose an auto would.
+ *
  * <p>Each case runs in its own JVM, because only one {@link RobotContainer} can be built per JVM.
  */
 class StartHeadingSimTest {
@@ -49,6 +58,8 @@ class StartHeadingSimTest {
     /** Long enough for Menu to reset the heading, together with the loops before it. */
     private static final int MENU_HOLD_LOOPS = 27;
     private static final int DRIVE_LOOPS = 25;
+    /** Long enough for the 2 s path auto to end and the robot to come to rest. */
+    private static final int AUTO_LOOPS = 150;
     private static final double STICK = 0.6;
     /** A pose no camera can confirm: vision poses off the field are rejected. */
     private static final Pose2d OFF_THE_FIELD = new Pose2d(-5.0, 2.0, Rotation2d.CCW_90DEG);
@@ -73,7 +84,9 @@ class StartHeadingSimTest {
                 "red arrives during a blue-start auto, then teleop",
                 "red arrives after a camera confirmed the heading",
                 "red arrives while disabled after a camera confirmed the heading",
-                "red arrives while A is held"
+                "red arrives while A is held",
+                "chosen auto: red first seen as it starts",
+                "chosen auto: red arrives while it runs"
             })
     void stickForwardDrivesAwayFromTheDrivers(String start, @TempDir Path directory)
             throws IOException, InterruptedException {
@@ -107,7 +120,7 @@ class StartHeadingSimTest {
     /** Runs one case in this JVM and ends it, whatever threads are left. */
     public static void main(String[] args) {
         try {
-            new Case().run(args[0]);
+            new Case(args[0].startsWith("chosen auto")).run(args[0]);
             System.out.println(PASSED);
         } catch (Throwable failure) {
             failure.printStackTrace();
@@ -118,11 +131,20 @@ class StartHeadingSimTest {
         }
     }
 
+    /** {@link Robot}, with its container in reach. */
+    private static final class WholeRobot extends Robot {
+        RobotContainer container() {
+            return (RobotContainer) body();
+        }
+    }
+
     private static final class Case {
         private final XboxControllerSim driver;
         private final RobotContainer container;
+        /** Null when the case drives the container itself. */
+        private final WholeRobot robot;
 
-        Case() {
+        Case(boolean wholeRobot) {
             assertTrue(HAL.initialize());
             SimHooks.pauseTiming();
             driver = new XboxControllerSim(0);
@@ -130,7 +152,14 @@ class StartHeadingSimTest {
             DriverStationSim.setEnabled(false);
             DriverStationSim.setAllianceStationId(AllianceStationID.UNKNOWN);
             DriverStationSim.notifyNewData();
-            container = new RobotContainer();
+            if (wholeRobot) {
+                Logger.AdvancedHooks.disableRobotBaseCheck();
+                robot = new WholeRobot();
+                container = robot.container();
+            } else {
+                robot = null;
+                container = new RobotContainer();
+            }
         }
 
         void run(String start) {
@@ -301,6 +330,9 @@ class StartHeadingSimTest {
                     driver.setAButton(true);
                     driver.notifyNewData();
                     enabledOn(AllianceStationID.UNKNOWN);
+                    assertNotSame(
+                            drive.getDefaultCommand(), drive.getCurrentCommand(), "test setup: A holds the heading");
+                    Command holding = drive.getCurrentCommand();
                     DriverStationSim.setAllianceStationId(AllianceStationID.RED_1);
                     DriverStationSim.notifyNewData();
                     for (int i = 0; i < DRIVE_LOOPS; i++) {
@@ -308,10 +340,71 @@ class StartHeadingSimTest {
                         assertEquals(
                                 0.0, drive.getChassisVelocities().omega, 0.1, "the robot must not spin by itself");
                     }
+                    assertFalse(
+                            CommandScheduler.getInstance().isScheduled(holding), "the turn ends A's heading hold");
+                    assertTurned(Rotation2d.ZERO, 180.0);
+                }
+                case "chosen auto: red first seen as it starts" -> {
+                    chooseTheForwardAuto();
+                    startAuto(AllianceStationID.RED_1);
+                    loops(AUTO_LOOPS);
+                    // "Forward 2m.path" ends at (3, 2), heading 0, and red turns it around the field.
+                    assertAt(
+                            VisionConstants.FIELD.getFieldLength() - 3.0,
+                            VisionConstants.FIELD.getFieldWidth() - 2.0,
+                            Rotation2d.PI);
+                    startTeleop();
+                    stickForwardDrivesTowardTheFront();
+                }
+                case "chosen auto: red arrives while it runs" -> {
+                    chooseTheForwardAuto();
+                    startAuto(AllianceStationID.UNKNOWN); // so it starts as for blue
+                    loops(DRIVE_LOOPS);
+                    DriverStationSim.setAllianceStationId(AllianceStationID.RED_1);
+                    DriverStationSim.notifyNewData();
+                    loops(AUTO_LOOPS);
+                    assertAt(3.0, 2.0, Rotation2d.ZERO); // the running auto keeps its own heading
+                    startTeleop();
+                    stickForwardDrivesTowardTheFront();
                     assertTurned(Rotation2d.ZERO, 180.0);
                 }
                 default -> throw new IllegalArgumentException(start);
             }
+        }
+
+        /**
+         * Picks a real PathPlanner auto, as the dashboard does. Turns the cameras off, so the heading
+         * never counts as confirmed, however fast the machine is.
+         */
+        private void chooseTheForwardAuto() {
+            LoggedTunableNumber.setTuningMode(true);
+            NetworkTableInstance.getDefault().getEntry("/Tuning/Vision/MaxAgeSecs").setDouble(-1.0);
+            NetworkTableInstance.getDefault()
+                    .getEntry("/Auto Choices/selected/tune")
+                    .setString("Test - Drive Forward 2m");
+            loops(DISABLED_LOOPS);
+        }
+
+        /** Enables in auto the way the robot does: autonomousInit(), then the loop. */
+        private void startAuto(AllianceStationID station) {
+            DriverStationSim.setRobotMode(RobotMode.AUTONOMOUS);
+            DriverStationSim.setAllianceStationId(station);
+            DriverStationSim.setEnabled(true);
+            DriverStationSim.notifyNewData();
+            robot.autonomousInit();
+        }
+
+        private void startTeleop() {
+            DriverStationSim.setRobotMode(RobotMode.TELEOPERATED);
+            DriverStationSim.notifyNewData();
+            robot.teleopInit();
+        }
+
+        private void assertAt(double x, double y, Rotation2d heading) {
+            Pose2d pose = container.getDrive().getPose();
+            assertEquals(x, pose.getX(), 0.15, "x in " + pose);
+            assertEquals(y, pose.getY(), 0.15, "y in " + pose);
+            assertTurned(heading, 0.0);
         }
 
         private void stickForwardDrivesTowardTheFront() {
@@ -371,8 +464,15 @@ class StartHeadingSimTest {
 
         private void loops(int count) {
             for (int i = 0; i < count; i++) {
-                CommandScheduler.getInstance().run();
-                container.periodic();
+                if (robot == null) {
+                    CommandScheduler.getInstance().run();
+                    container.periodic();
+                } else {
+                    // What LoggedRobot does around the loop: the chooser is read in the first call.
+                    Logger.AdvancedHooks.invokePeriodicBeforeUser();
+                    robot.robotPeriodic();
+                    Logger.AdvancedHooks.invokePeriodicAfterUser(0, 0);
+                }
                 SimHooks.stepTiming(LOOP_SECONDS);
             }
         }

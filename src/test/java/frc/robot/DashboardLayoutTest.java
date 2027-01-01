@@ -5,6 +5,7 @@ package frc.robot;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import frc.robot.DashboardLayout.Tile;
@@ -13,6 +14,8 @@ import frc.robot.constants.VisionConstants;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
@@ -102,6 +105,24 @@ class DashboardLayoutTest {
         assertEquals(Set.of(), unused, "take these off NOT_IN_THE_SIM_TEST");
     }
 
+    /** A topic on the list must come off it once the sim publishes it, table or not. */
+    @Test
+    void aPublishedTopicOnTheUncheckedListIsReported() {
+        Tile table = tile("Alerts", "/Table", null);
+        Tile value = tile("Text Display", "/Value", "string");
+        Set<String> unchecked = Set.of("/Table", "/Value");
+
+        assertEquals(Optional.empty(), DashboardLayout.problem(table, Map.of(), unchecked));
+        assertEquals(Optional.empty(), DashboardLayout.problem(value, Map.of(), unchecked));
+        Optional<String> takeOff = Optional.of("is published: take it off the list");
+        assertEquals(takeOff, DashboardLayout.problem(table, Map.of("/Table/errors", "string[]"), unchecked));
+        assertEquals(takeOff, DashboardLayout.problem(value, Map.of("/Value", "string"), unchecked));
+    }
+
+    private static Tile tile(String type, String topic, String dataType) {
+        return new Tile("Tab", "Title", type, topic, dataType, 0, 0, 1, 1, Map.of());
+    }
+
     /** The field game, its origin and the robot size are repeated on each map: change them together. */
     @Test
     void everyMapUsesTheSameFieldAndRobotSize() throws IOException {
@@ -114,6 +135,10 @@ class DashboardLayoutTest {
         }
         for (String setting :
                 List.of("field_game", "coordinate_system", "field_rotation")) {
+            // A setting left out of every map is null on all of them, which the count below allows.
+            for (Tile map : maps) {
+                assertNotNull(map.properties().get(setting), map.title() + " has no " + setting);
+            }
             assertEquals(
                     1,
                     maps.stream()

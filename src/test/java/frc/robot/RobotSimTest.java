@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.pathplanner.lib.auto.AutoBuilder;
+import com.pathplanner.lib.commands.PathPlannerAuto;
 import frc.robot.auto.TestAutos;
 import frc.robot.constants.TeleopTuning;
 import frc.robot.constants.VisionConstants;
@@ -56,6 +57,8 @@ import org.wpilib.simulation.XboxControllerSim;
  * <ul>
  *   <li>the auto does not run for its whole timeout, or does not end after it,
  *   <li>any of the four simulated drive modules fails to move during the auto,
+ *   <li>the timed auto does not move the simulated robot about 2 m straight ahead,
+ *   <li>the "Test - Drive Forward 2m" PathPlanner auto does not end at its path's end,
  *   <li>any loop throws,
  *   <li>loops overrun in a storm (more than a tenth of them slower than {@link #SLOW_LOOP_MS}),
  *   <li>a key from {@link RequiredLogKeys} never reached the log,
@@ -70,8 +73,8 @@ import org.wpilib.simulation.XboxControllerSim;
  * the auto's timeout does not depend on how fast the machine runs the loops. The short real sleep
  * only lets background threads (logger, NetworkTables) keep up.
  *
- * <p>It does not check values (pose accuracy, auto path following). One test only: PathPlanner's
- * AutoBuilder can be configured once per JVM, so everything runs in a single method.
+ * <p>Of the values it checks only where those two autos take the simulated robot. One test only:
+ * PathPlanner's AutoBuilder can be configured once per JVM, so everything runs in a single method.
  */
 class RobotSimTest {
     private static final int MODULE_COUNT = 4;
@@ -319,6 +322,32 @@ class RobotSimTest {
         return expected.isEmpty() ? logged.isEmpty() : logged.startsWith(expected);
     }
 
+    /** Where the timed auto left the simulated robot, seen from where it started. */
+    private static void checkDroveStraightAhead(Pose2d start, Pose2d end) {
+        Transform2d moved = end.minus(start);
+        double distance = TestAutos.TIMED_SPEED_METERS_PER_SEC * TestAutos.TIMED_SECONDS;
+        assertEquals(distance, moved.getX(), 0.25, "meters ahead in the timed auto");
+        assertEquals(0.0, moved.getY(), 0.1, "meters sideways in the timed auto");
+        assertEquals(0.0, moved.getRotation().getDegrees(), 5.0, "degrees turned in the timed auto");
+    }
+
+    /** Runs a PathPlanner auto, on blue: it must leave the simulated robot at its path's end. */
+    private void checkPathAuto(RobotContainer container) throws InterruptedException {
+        Command auto = new PathPlannerAuto("Test - Drive Forward 2m");
+        CommandScheduler.getInstance().schedule(auto);
+        // The path takes about 2 s.
+        for (int i = 0; i < 200 && auto.isScheduled(); i++) {
+            loop(container);
+        }
+        assertFalse(auto.isScheduled(), "the path auto should have ended");
+        loops(container, 25); // let the robot come to rest
+        // As in "Forward 2m.path": from (1, 2) to (3, 2), heading 0.
+        Pose2d end = container.getDrive().getSimTruePose();
+        assertEquals(3.0, end.getX(), 0.1, "x at the end of the path auto");
+        assertEquals(2.0, end.getY(), 0.1, "y at the end of the path auto");
+        assertEquals(0.0, end.getRotation().getDegrees(), 5.0, "heading at the end of the path auto");
+    }
+
     /** Every tile of the Elastic layout shows a topic the robot publishes, of the type it expects. */
     private static void checkDashboardTopics() throws InterruptedException, IOException {
         Map<String, String> problems = dashboardProblems();
@@ -340,25 +369,8 @@ class RobotSimTest {
         Map<String, String> problems = new TreeMap<>();
         for (DashboardLayout.Tile tile : DashboardLayout.tiles()) {
             String where = tile.tab() + " / " + tile.title() + ": " + tile.topic();
-            String type = published.get(tile.topic());
-            // Tiles that read a whole table: the one topic in it that they cannot work without.
-            String needed =
-                    switch (tile.type()) {
-                        case "Dropdown Chooser" -> "/options";
-                        case "Field" -> "/Robot";
-                        case "Alerts" -> "/errors";
-                        default -> "/";
-                    };
-            boolean isTable = published.containsKey(tile.topic() + needed);
-            if (DashboardLayout.NOT_IN_THE_SIM_TEST.contains(tile.topic())) {
-                if (type != null) {
-                    problems.put(where, "is published: take it off the list");
-                }
-            } else if (tile.dataType() == null ? !isTable : type == null) {
-                problems.put(where, "is not published");
-            } else if (tile.dataType() != null && !tile.dataType().equals(type)) {
-                problems.put(where, "is " + type + ", the tile expects " + tile.dataType());
-            }
+            DashboardLayout.problem(tile, published, DashboardLayout.NOT_IN_THE_SIM_TEST)
+                    .ifPresent(problem -> problems.put(where, problem));
         }
         return problems;
     }
@@ -393,6 +405,7 @@ class RobotSimTest {
             DriverStationSim.notifyNewData();
             double[] wheelPositionsBeforeAuto =
                     container.getDrive().getWheelRadiusCharacterizationPositions();
+            Pose2d beforeAuto = container.getDrive().getSimTruePose();
             Command auto = TestAutos.driveForwardTimed(container.getDrive());
             assertNotNull(auto);
             CommandScheduler.getInstance().schedule(auto);
@@ -419,6 +432,8 @@ class RobotSimTest {
             assertFalse(
                     auto.isScheduled(),
                     "the timed auto should have ended at its " + TestAutos.TIMED_SECONDS + " s timeout");
+            checkDroveStraightAhead(beforeAuto, container.getDrive().getSimTruePose());
+            checkPathAuto(container);
 
             DriverStationSim.setEnabled(false);
             DriverStationSim.notifyNewData();

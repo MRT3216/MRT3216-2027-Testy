@@ -21,7 +21,9 @@ Our WPILib (2027 alpha 7) ends at the 2026 field, so the 2027 field comes from a
 
        ./gradlew convertField -Pin=path/to/downloaded.json -Pout=src/main/deploy/apriltags/official-2027-welded.json
 
-   It prints a **fingerprint**, a short code for the field size and every tag's position. Copy it for step 3.
+   It prints a **fingerprint**, a short code for the field size and every tag's position and rotation.
+   Values are rounded to six decimals, so only a change of about a micrometer or more changes it. Copy it
+   for step 3.
    It refuses a file that already uses the corner; copy that one here as it is, and only rename it. For that
    file, the build in step 4 fails and shows the fingerprint to use.
    Never edit a layout file by hand.
@@ -32,6 +34,11 @@ Our WPILib (2027 alpha 7) ends at the 2026 field, so the 2027 field comes from a
 4. Run `./gradlew build`. `OfficialFieldTest` checks the tag count, field size, origin and fingerprint.
 5. Have a second person check it, because no test knows where the tags really are:
    - Download WPILib's file again, convert it to a scratch file, and see that the fingerprint is the same.
+     If the converter refuses the download because it already uses the corner, compare it with our file
+     instead. This prints nothing when they are the same:
+
+         git diff --no-index --ignore-cr-at-eol path/to/downloaded.json src/main/deploy/apriltags/official-2027-welded.json
+
    - Look up one tag on the blue wall in the field drawings. In our file its `x` should be close to 0, and
      it should face away from the blue drivers. Then check two tags in other places, by ID.
 6. Upload **our converted file** to every PhotonVision coprocessor, not the one from WPILib: the

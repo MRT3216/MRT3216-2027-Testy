@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /** Reads the Elastic dashboard layout in the deploy folder, for the tests that check it. */
@@ -60,6 +61,36 @@ final class DashboardLayout {
                     && y < other.y + other.height
                     && other.y < y + height;
         }
+    }
+
+    /**
+     * What is wrong with a tile, or empty when nothing is.
+     *
+     * @param published every topic the robot publishes, with its type
+     * @param unchecked topics the robot is not expected to publish here
+     */
+    static Optional<String> problem(Tile tile, Map<String, String> published, Set<String> unchecked) {
+        String type = published.get(tile.topic());
+        // Tiles that read a whole table: the one topic in it that they cannot work without.
+        String needed =
+                switch (tile.type()) {
+                    case "Dropdown Chooser" -> "/options";
+                    case "Field" -> "/Robot";
+                    case "Alerts" -> "/errors";
+                    default -> "/";
+                };
+        boolean isTable = published.containsKey(tile.topic() + needed);
+        boolean isPublished = tile.dataType() == null ? isTable : type != null;
+        if (unchecked.contains(tile.topic())) {
+            return isPublished ? Optional.of("is published: take it off the list") : Optional.empty();
+        }
+        if (!isPublished) {
+            return Optional.of("is not published");
+        }
+        if (tile.dataType() != null && !tile.dataType().equals(type)) {
+            return Optional.of("is " + type + ", the tile expects " + tile.dataType());
+        }
+        return Optional.empty();
     }
 
     @SuppressWarnings("unchecked")

@@ -222,14 +222,21 @@ class OfficialFieldTest {
                         oneTag(LENGTH, WIDTH, 1, 1.001, 2, 1, 0),
                         oneTag(LENGTH, WIDTH, 1, 1, 2.001, 1, 0),
                         oneTag(LENGTH, WIDTH, 1, 1, 2, 1.001, 0),
-                        oneTag(LENGTH, WIDTH, 1, 1, 2, 1, 0.01));
+                        oneTag(LENGTH, WIDTH, 1, 1, 2, 1, 0.01),
+                        oneTag(LENGTH, WIDTH, 1, 1, 2, 1, new Rotation3d(0.01, 0, 0)),
+                        oneTag(LENGTH, WIDTH, 1, 1, 2, 1, new Rotation3d(0, 0.01, 0)));
         long different = fields.stream().map(OfficialField::fingerprint).distinct().count();
         assertEquals(fields.size(), different);
     }
 
     private static Field oneTag(
             double length, double width, int id, double x, double y, double z, double yaw) {
-        Pose3d pose = new Pose3d(x, y, z, new Rotation3d(0, 0, yaw));
+        return oneTag(length, width, id, x, y, z, new Rotation3d(0, 0, yaw));
+    }
+
+    private static Field oneTag(
+            double length, double width, int id, double x, double y, double z, Rotation3d rotation) {
+        Pose3d pose = new Pose3d(x, y, z, rotation);
         return new Field(
                 "Test", "2027", "Test", null, length, width, "frc", List.of(new FieldTag(id, pose)));
     }
