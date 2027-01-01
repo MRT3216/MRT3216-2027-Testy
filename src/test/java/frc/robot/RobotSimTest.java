@@ -237,6 +237,37 @@ class RobotSimTest {
         loops(container, 2);
     }
 
+    /**
+     * The heading goes wrong without a pose reset (a gyro jump). Lib refuses what the cameras then
+     * see, so nothing reaches the drive, and X must not run on the confirmation from just before.
+     */
+    private void checkXButtonRefusesAfterAHeadingJump(RobotContainer container)
+            throws InterruptedException {
+        // A spot on the 2026 field where the cameras still see two tags after the turn: only a
+        // multi-tag view that Lib refuses for the heading is reported.
+        Pose2d spot = new Pose2d(8.81, 4.03, Rotation2d.ZERO);
+        DriverStationSim.setRobotMode(RobotMode.TELEOPERATED);
+        DriverStationSim.setEnabled(true);
+        DriverStationSim.notifyNewData();
+        container.getDrive().setSimTruePose(spot);
+        CommandScheduler.getInstance().schedule(AutoBuilder.resetOdom(spot));
+        setCamerasOn(true, container);
+        loops(container, CONFIRM_LOOPS);
+        assertTrue(holdingXDrivesToATag(container), "X with the position confirmed");
+
+        // Turning the simulated robot under an unchanged estimate looks the same to the cameras.
+        container
+                .getDrive()
+                .setSimTruePose(new Pose2d(spot.getTranslation(), Rotation2d.PI));
+        // Long enough for frames taken since the turn to arrive, and well inside the confirmation age.
+        loops(container, CONFIRM_LOOPS);
+        assertFalse(holdingXDrivesToATag(container), "X after the heading jumped");
+
+        DriverStationSim.setEnabled(false);
+        DriverStationSim.notifyNewData();
+        loops(container, 2);
+    }
+
     /** What the driver's buttons do (see {@link DriverControlsSim}). */
     private void checkDriverControls(RobotContainer container) throws InterruptedException {
         DriverControlsSim controls =
@@ -448,6 +479,8 @@ class RobotSimTest {
             checkDashboardTopics();
             // Last: a check that runs publishes topics the dashboard check expects to be absent.
             checkViewRejectsBadNumbers(container, collector);
+            // Last of all: after it the simulated robot no longer follows pose resets.
+            checkXButtonRefusesAfterAHeadingJump(container);
         } finally {
             LoggedTunableNumber.setTuningMode(false);
             CommandScheduler.getInstance().cancelAll();
