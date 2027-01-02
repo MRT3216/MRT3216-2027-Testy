@@ -61,7 +61,7 @@ memory.
 | --- | --- | --- | --- |
 | Drive and steer motor type | `DriveConstants.DRIVE_MOTOR`, `STEER_MOTOR` | Kraken X60 (FOC) | Read the motor label. Falcon 500: change to `DCMotor.getFalcon500Foc(1)`. Only affects sim and PathPlanner. |
 | CAN bus | `TunerConstants.kCANBus`, `DriveConstants.CAN_FD` | CANivore named `Drivetrain`, CAN FD on | Look for the CANivore on the robot. If the swerve moved to a Systemcore CAN port, change both and set `ODOMETRY_FREQUENCY_HZ` to 100. |
-| CAN IDs | `TunerConstants` | FL drive 3, steer 1, CANcoder 2; FR 6/4/5; BL 9/7/8; BR 12/10/11; Pigeon 2 = 14 | Checked live in phase 2. |
+| CAN IDs | `TunerConstants` | FL drive 11, steer 12, CANcoder 13; FR 21/22/23; BL 41/42/43; BR 31/32/33; Pigeon 2 = 14. Set each device to match in Tuner X, by the corner it is on now, **before deploying** (see Phase 1). | Checked live in phase 2. |
 | Module positions | `TunerConstants` `k*XPos/YPos` | ±10.75 in from center (21.5 in square) | Measure wheel center to wheel center, front to back and side to side. Half of each is the X and Y. |
 | Gear ratios, wheel size | `kDriveGearRatio`, `kSteerGearRatio`, `kWheelRadius` | 6.746:1 drive (L2-style), 12.8:1 steer, 2 in radius | Read the module type and gearing off the module. Wheel radius is measured properly in phase 4. |
 | Robot mass | `DriveConstants.ROBOT_MASS_KG` | 74.088 kg (template) | Weigh the robot with battery and bumpers: weigh a person, then the person holding the robot, subtract. |
@@ -108,6 +108,12 @@ whole phase.
    In a new worktree, or if `lib/` is empty, run `git submodule update --init --recursive`
    from the Testy repo root.
 3. Run `./gradlew build` on the laptop. It must finish with no errors before you deploy.
+**Before step 4, renumber the devices** to the table in Phase 2, in Tuner X, by the corner each module
+is on now, with the robot disabled and no robot code running. Blink each device first. **First change
+the drive motor that is now ID 12** (the old back right drive) to its new number: 12 is now the front
+left steer motor, so this code would configure and steer with a drive motor, and two motors must never
+both be 12. If Tuner X shows no devices until a program runs, stop and tell Daniel.
+
 4. Run WPILib: Deploy Robot Code. Watch the console for `Robot program starting`.
 5. Connect the Driver Station and check: communications, robot code and joystick lights are all
    green; battery voltage reads close to the tester.
@@ -151,10 +157,10 @@ corner. Robot disabled, on blocks.
 
 | Corner | Module log key | Drive | Steer | CANcoder |
 | --- | --- | --- | --- | --- |
-| Front left | `Drive/Module0` | 3 | 1 | 2 |
-| Front right | `Drive/Module1` | 6 | 4 | 5 |
-| Back left | `Drive/Module2` | 9 | 7 | 8 |
-| Back right | `Drive/Module3` | 12 | 10 | 11 |
+| Front left | `Drive/Module0` | 11 | 12 | 13 |
+| Front right | `Drive/Module1` | 21 | 22 | 23 |
+| Back left | `Drive/Module2` | 41 | 42 | 43 |
+| Back right | `Drive/Module3` | 31 | 32 | 33 |
 
 4. Check the CANivore bus utilization in Tuner X with the robot code running: note the number.
 5. In AdvantageScope, check that every `driveConnected`, `turnConnected` and
@@ -165,7 +171,10 @@ corner. Robot disabled, on blocks.
 
 **Pass:** 13 devices found, IDs and corners match the table, all `connected` values are true for 5
 minutes, no CAN errors in the Driver Station log, and CANivore utilization is under 70%. If a
-corner is wrong, fix the ID in Tuner X (not in code) so the code matches the 2025 layout.
+corner is wrong, fix the ID in Tuner X (not in code) so the code matches the table. **Stop the robot
+code first**, with the robot disabled, and never give two devices of the same type the same ID: to swap
+two IDs, move one device to an unused ID (such as 60), give the other its number, then finish the first.
+Blink each one, then restart the code and repeat steps 3 and 5.
 
 ## Phase 3: Wheel offsets, inversions and gyro direction (on blocks)
 

@@ -59,6 +59,9 @@ If the swerve ever moves off the CANivore onto a SystemCore CAN port: CAN FD off
 After every deploy or code restart, wait 10 seconds before anyone enables. If a motor keeps going,
 disable, restart the code and wait 10 seconds again.
 
+- [ ] **Before deploying:** devices renumbered to the table in section 4, in Tuner X, by the corner they are on
+  now, with no robot code running. Change the drive motor that is now ID 12 **first**: 12 is now the front left
+  steer motor, and two motors must never both be 12. No devices listed: stop and tell Daniel.
 - [ ] SystemCore image version: ________ (needs 14; if not, don't update: stop and tell Daniel)
 - [ ] `./gradlew build` passes, then WPILib: Deploy; console shows `Robot program starting`.
 - [ ] Driver Station: communications, code and joystick all green; voltage close to the tester.
@@ -75,14 +78,15 @@ disable, restart the code and wait 10 seconds again.
 - [ ] Tuesday, Dec 29 only: any that are older may be updated to 26.70 in Tuner X, robot disabled. Pick
   26.70 by hand, **never 27**. Don't cut the power. New versions: ________
 - [ ] Any newer than 26.70, or an update fails: stop and tell Daniel.
-- [ ] Blink confirms each corner (fix wrong IDs in Tuner X, not in code):
+- [ ] Blink confirms each corner (fix wrong IDs in Tuner X, not in code, with the robot code stopped; never two
+  devices of one type on one ID, so swap through an unused ID such as 60):
 
 | Corner | Log key | Drive | Steer | CANcoder | ✓ |
 | --- | --- | --- | --- | --- | --- |
-| Front left | `Drive/Module0` | 3 | 1 | 2 | [ ] |
-| Front right | `Drive/Module1` | 6 | 4 | 5 | [ ] |
-| Back left | `Drive/Module2` | 9 | 7 | 8 | [ ] |
-| Back right | `Drive/Module3` | 12 | 10 | 11 | [ ] |
+| Front left | `Drive/Module0` | 11 | 12 | 13 | [ ] |
+| Front right | `Drive/Module1` | 21 | 22 | 23 | [ ] |
+| Back left | `Drive/Module2` | 41 | 42 | 43 | [ ] |
+| Back right | `Drive/Module3` | 31 | 32 | 33 | [ ] |
 
 - [ ] Every `connected` input true for 5 minutes; no "disconnected" alerts. CANivore use: ____ % (under 70)
 
