@@ -456,6 +456,10 @@ the pose to their start, and need about 3 m × 2 m clear in front of and to the 
 The code builds PathPlanner's robot config from `DriveConstants`, so phases 0 and 4 must be done
 first.
 
+**Keep the cameras covered** unless the robot is really at the path's start on the field. Every path
+auto resets the pose to field (1.0, 2.0), facing 0°. With vision on and the robot anywhere else, the
+pose jumps to where it really is and the auto drives toward (1.0, 2.0), at up to full speed.
+
 1. Run `Test - Drive Forward (timed, no path)` first: 1 m/s straight for 2 s, no path, odometry or
    vision. The robot should drive about 2 m straight and stop.
 2. Tape the start spot (the cross from phase 5). With cameras covered, run
@@ -465,10 +469,14 @@ first.
    start. The tape-to-robot distance is odometry drift. Together they separate "the controller did
    not get there" from "odometry is wrong".
 4. Run `Test - S Curve and Back (return check)` three times. It turns the robot 90° while driving.
-5. Uncover the cameras and repeat step 4 three times with vision on.
+5. For vision on, move the start cross to field (1.0, 2.0), facing 0° (away from the blue driver
+   station), measured in the loaded tag map, with the real tags where that map says. Uncover the
+   cameras. Before enabling, check that tags are being accepted and `Odometry/Robot` reads within
+   10 cm of (1.0, 2.0) and 0°. Then repeat step 4 three times, checking again before each run. If
+   any of this fails, cover the cameras and do not run it.
 6. In AdvantageScope, put `Odometry/Trajectory` (the path), `Odometry/TrajectorySetpoint` and
    `Odometry/Robot` on a 2D Field tab for every run.
-7. Set the Driver Station to red alliance and run `Test - Drive Forward 2m` once in a clear space.
+7. Cover the cameras again. Set the Driver Station to red alliance and run `Test - Drive Forward 2m` once in a clear space.
    The robot should drive the path mirrored for the red side (the code flips with rotational
    symmetry).
 
