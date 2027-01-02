@@ -168,7 +168,8 @@ Autos are made in the **PathPlanner** app (open this repo's folder in it); paths
 saved under `src/main/deploy/pathplanner/`. The starter autos are in the "Testing" folder and all
 start in the blue alliance zone, facing away from the driver station. Each one resets the robot
 pose to its start, so on a practice floor you only need about 3 m x 2 m clear in front of and to
-the left of the robot.
+the left of the robot. Keep the cameras covered unless the robot is really at the path's start on
+the field (phase 7 of the first-day test plan), or the auto can drive off at full speed.
 
 | Auto | What it checks |
 |---|---|
